@@ -9,7 +9,7 @@
 # bottom-left (seen from the top), which puts the chip +X on board forward and
 # +Y on board left. The icm45686 driver assumes exactly that frame, so -R 0.
 # IST8310 (U503) rotation 0 is ASSUMED (datasheet axes not checked) - verify
-# on the bench before trusting it (docs/BRINGUP_TH.md step 6).
+# on the bench before trusting it (docs/BRINGUP_TH.md step 5, sensor orientation).
 
 # Internal SPI1: ICM-45686 IMU1 (U401)
 icm45686 -s -b 1 -R 0 start

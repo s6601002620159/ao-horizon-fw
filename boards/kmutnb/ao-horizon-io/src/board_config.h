@@ -96,7 +96,9 @@
 #define LED_BLUE(on_true)   (SENSE_PIXHAWK2() ? (void)0 : stm32_gpiowrite(GPIO_LED_BLUE, !(on_true)))
 #define LED_AMBER(on_true)  stm32_gpiowrite(GPIO_LED_AMBER, !(on_true))
 #define LED_SAFETY(on_true) stm32_gpiowrite(GPIO_LED_SAFETY, !(on_true))
-#define LED_GREEN(on_true)   stm32_gpiowrite(GPIO_LED_GREEN, (on_true))
+/* AO-Horizon: D902 is common-anode on +3V3 (PA11 -> R905 -> green cathode), so green is
+ * active low like blue and red. Stock io-v2 drives it active high. */
+#define LED_GREEN(on_true)   stm32_gpiowrite(GPIO_LED_GREEN, !(on_true))
 
 
 /* HEATER */

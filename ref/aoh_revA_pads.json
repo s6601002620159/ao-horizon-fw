@@ -1,0 +1,5463 @@
+{
+"Q101": {
+"value": "2SK3018W",
+"lib": "0_Package_TO_SOT_SMD:SOT-323_SC-70",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_ST"
+],
+[
+"2",
+"GND"
+],
+[
+"3",
+"Net-(D103-K)"
+]
+]
+},
+"R610": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_TX"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/DBG_UART1_TX"
+]
+]
+},
+"C303": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R302": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/OSC_24M00_OUT"
+],
+[
+"2",
+"/Top/MCU - IO/F1_CLK_24M00"
+]
+]
+},
+"TP603": {
+"value": "F1_SWDIO",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_SWDIO"
+]
+]
+},
+"C210": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_VDDA"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C704": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"R104": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_OV1"
+]
+]
+},
+"C116": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D704": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/RNG_TX"
+],
+[
+"2",
+"Net-(D704-K-Pad2)"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"Net-(D704-K-Pad4)"
+],
+[
+"5",
+"/Top/Connector - Peripherals/RNG_RX"
+],
+[
+"6",
+"/Top/Connector - Peripherals/RNG_RX"
+],
+[
+"7",
+"Net-(D704-K-Pad4)"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"Net-(D704-K-Pad2)"
+],
+[
+"10",
+"/Top/Connector - Peripherals/RNG_TX"
+]
+]
+},
+"C808": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN5"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R706": {
+"value": "2k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R806": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX3"
+]
+]
+},
+"TP606": {
+"value": "GND",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"GND"
+]
+]
+},
+"C501": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C703": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"C124": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"U501": {
+"value": "ICP-20100",
+"lib": "0_Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - Main FC/NAV_I2C2_SCL"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"/Top/MCU - Main FC/NAV_I2C2_SDA"
+],
+[
+"5",
+"+3V3A"
+],
+[
+"6",
+"/Top/Sensor - Navigation/BARO1_AD0"
+],
+[
+"7",
+"unconnected-(U501-INT-Pad7)"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"GND"
+],
+[
+"10",
+"+3V3"
+]
+]
+},
+"NT501": {
+"value": "GND",
+"lib": "0_NetTie:NetTie-2_SMD_Pad0.15mm",
+"pads": [
+[
+"1",
+"/Top/Sensor - Navigation/BARO1_AD0"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R714": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/MCU - Main FC/BUZZER_TIM3_CH3"
+]
+]
+},
+"C119": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"SD1": {
+"value": "MSD-1-A",
+"lib": "0_Conn_Card:CUI_microSD_MSD-1-A",
+"pads": [
+[
+"",
+null
+],
+[
+"",
+null
+],
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT2"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT3"
+],
+[
+"3",
+"/Top/MCU - Main FC/H7_SDMMC1_CMD"
+],
+[
+"4",
+"+3V3"
+],
+[
+"5",
+"/Top/MCU - Main FC/H7_SDMMC1_CLK"
+],
+[
+"6",
+"GND"
+],
+[
+"7",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT0"
+],
+[
+"8",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT1"
+],
+[
+"9",
+"unconnected-(SD1-DET-Pad9)"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+]
+]
+},
+"C308": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_RESET_B"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R905": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_IO_G_K"
+],
+[
+"2",
+"/Top/MCU - IO/LED_IO_GREEN_B"
+]
+]
+},
+"H904": {
+"value": "MountingHole_Pad",
+"lib": "0_MountingHole:MountingHole_3.2mm_M3_Pad_Via",
+"pads": [
+[
+"1",
+"unconnected-(H904-Pad1)_3"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_8"
+],
+[
+"1",
+"unconnected-(H904-Pad1)"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_1"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_2"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_6"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_7"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_5"
+],
+[
+"1",
+"unconnected-(H904-Pad1)_4"
+]
+]
+},
+"C123": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/LDO_FB"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C705": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"R809": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN1_TIM2_CH1"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN1"
+]
+]
+},
+"H902": {
+"value": "MountingHole_Pad",
+"lib": "0_MountingHole:MountingHole_3.2mm_M3_Pad_Via",
+"pads": [
+[
+"1",
+"unconnected-(H902-Pad1)_6"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_8"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_7"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_1"
+],
+[
+"1",
+"unconnected-(H902-Pad1)"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_5"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_3"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_4"
+],
+[
+"1",
+"unconnected-(H902-Pad1)_2"
+]
+]
+},
+"C102": {
+"value": "47u",
+"lib": "0_Capacitor_SMD:CP_EIA-3528-21_Kemet-B",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C115": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/SS{slash}TR"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C401": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C305": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R824": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN5"
+]
+]
+},
+"C107": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C702": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"R307": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - IO/F1_PA10"
+]
+]
+},
+"R715": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/RC_IN"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RC_IN_TR"
+]
+]
+},
+"CN706": {
+"value": "HX PZ2.54-1x3P WZ",
+"lib": "0_Conn_PinHeader:PinHeader_1x03_P2.54mm_Horizontal",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/RC_IN_TR"
+],
+[
+"2",
+"+5V"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"R819": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN7_TIM3_CH3"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN7"
+]
+]
+},
+"CN703": {
+"value": "SM04B-GHS-TB(LF)(SN)",
+"lib": "0_Conn_JST:JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"3",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"4",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"R207": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT2"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"TP601": {
+"value": "F1_VREF33",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/F1_TARGET_VREF33"
+]
+]
+},
+"CN601": {
+"value": "USB4105-GF-A",
+"lib": "0_Conn_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+"pads": [
+[
+"",
+null
+],
+[
+"",
+null
+],
+[
+"A1",
+"GND"
+],
+[
+"A4",
+"VBUS"
+],
+[
+"A5",
+"/Top/Connector - USB & Debug/USB_CC1"
+],
+[
+"A6",
+"/Top/Connector - USB & Debug/USB_D_P"
+],
+[
+"A7",
+"/Top/Connector - USB & Debug/USB_D_N"
+],
+[
+"A8",
+"unconnected-(CN601-SBU1-PadA8)"
+],
+[
+"A9",
+"VBUS"
+],
+[
+"A12",
+"GND"
+],
+[
+"B1",
+"GND"
+],
+[
+"B4",
+"VBUS"
+],
+[
+"B5",
+"/Top/Connector - USB & Debug/USB_CC2"
+],
+[
+"B6",
+"/Top/Connector - USB & Debug/USB_D_P"
+],
+[
+"B7",
+"/Top/Connector - USB & Debug/USB_D_N"
+],
+[
+"B8",
+"unconnected-(CN601-SBU2-PadB8)"
+],
+[
+"B9",
+"VBUS"
+],
+[
+"B12",
+"GND"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+],
+[
+"SH",
+"GND"
+]
+]
+},
+"H901": {
+"value": "MountingHole_Pad",
+"lib": "0_MountingHole:MountingHole_3.2mm_M3_Pad_Via",
+"pads": [
+[
+"1",
+"unconnected-(H901-Pad1)_8"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_6"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_5"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_7"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_4"
+],
+[
+"1",
+"unconnected-(H901-Pad1)"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_2"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_3"
+],
+[
+"1",
+"unconnected-(H901-Pad1)_1"
+]
+]
+},
+"R301": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - IO/F1_VDDA"
+]
+]
+},
+"C125": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C402": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R304": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_UART2_RX"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_UART6_TX"
+]
+]
+},
+"R109": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_ST"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"R707": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/RNG_UART8_TX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RNG_TX"
+]
+]
+},
+"U302": {
+"value": "ASDDV-24.000MHZ-LC-T",
+"lib": "0_Oscillator:Oscillator_SMD_Abracon_ASDDV-4Pin_2.5x2.0mm",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+],
+[
+"3",
+"/Top/MCU - IO/OSC_24M00_OUT"
+],
+[
+"4",
+"+3V3"
+]
+]
+},
+"D902": {
+"value": "AAA3528LSEEZGKQBKS",
+"lib": "0_LED_SMD:LED_SMD_2835_Kingbright_AAA3528LSEEZGKQBKS",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_IO_R_K"
+],
+[
+"2",
+"+3V3"
+],
+[
+"3",
+"/Top/User - Interface/LED_IO_G_K"
+],
+[
+"4",
+"/Top/User - Interface/LED_IO_B_K"
+]
+]
+},
+"C602": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/H7_TARGET_VREF33"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN701": {
+"value": "SM06B-GHS-TB(LF)(SN)",
+"lib": "0_Conn_JST:JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL1_TX"
+],
+[
+"3",
+"/Top/Connector - Peripherals/TEL1_RX"
+],
+[
+"4",
+"unconnected-(CN701-Pin_4-Pad4)"
+],
+[
+"5",
+"unconnected-(CN701-Pin_5-Pad5)"
+],
+[
+"6",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"C804": {
+"value": "22u",
+"lib": "0_Capacitor_SMD:C_1210_3225Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN802": {
+"value": "TSW-104-08-F-T-RA",
+"lib": "0_Conn_PinHeader:SAMTEC_TSW-104-08-F-T-RA",
+"pads": [
+[
+"1a",
+"GND"
+],
+[
+"1b",
+"unconnected-(CN802-Pad1b)"
+],
+[
+"1c",
+"/Top/Connector - Actuator/MAIN1"
+],
+[
+"2a",
+"GND"
+],
+[
+"2b",
+"unconnected-(CN802-Pad2b)"
+],
+[
+"2c",
+"/Top/Connector - Actuator/MAIN2"
+],
+[
+"3a",
+"GND"
+],
+[
+"3b",
+"unconnected-(CN802-Pad3b)"
+],
+[
+"3c",
+"/Top/Connector - Actuator/MAIN3"
+],
+[
+"4a",
+"GND"
+],
+[
+"4b",
+"unconnected-(CN802-Pad4b)"
+],
+[
+"4c",
+"/Top/Connector - Actuator/MAIN4"
+]
+]
+},
+"R701": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL1_UART7_TX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL1_TX"
+]
+]
+},
+"C205": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R102": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_PR1"
+]
+]
+},
+"U103": {
+"value": "TPS73533DRBR",
+"lib": "0_Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.5x1.75mm_ThermalVias",
+"pads": [
+[
+"",
+null
+],
+[
+"",
+null
+],
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"unconnected-(U103-NC-Pad2)"
+],
+[
+"3",
+"/Top/Power Supplies/LDO_FB"
+],
+[
+"4",
+"GND"
+],
+[
+"5",
+"/Top/Power Supplies/LDO_EN"
+],
+[
+"6",
+"unconnected-(U103-NC-Pad6)"
+],
+[
+"7",
+"unconnected-(U103-NC-Pad7)"
+],
+[
+"8",
+"+5V"
+],
+[
+"9",
+"GND"
+],
+[
+"9",
+"GND"
+],
+[
+"9",
+"GND"
+],
+[
+"9",
+"GND"
+],
+[
+"9",
+"GND"
+]
+]
+},
+"H903": {
+"value": "MountingHole_Pad",
+"lib": "0_MountingHole:MountingHole_3.2mm_M3_Pad_Via",
+"pads": [
+[
+"1",
+"unconnected-(H903-Pad1)_2"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_5"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_6"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_8"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_4"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_7"
+],
+[
+"1",
+"unconnected-(H903-Pad1)"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_3"
+],
+[
+"1",
+"unconnected-(H903-Pad1)_1"
+]
+]
+},
+"R901": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_MAIN_R_K"
+],
+[
+"2",
+"/Top/MCU - Main FC/LED_MAIN_RED_B"
+]
+]
+},
+"C215": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C403": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"U502": {
+"value": "BMP581",
+"lib": "0_Package_LGA:Bosch_LGA-10_2x2mm_P0.5mm_LayoutBorder3x2y",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - Main FC/NAV_I2C2_SCL"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"/Top/MCU - Main FC/NAV_I2C2_SDA"
+],
+[
+"5",
+"/Top/Sensor - Navigation/BARO2_SA0"
+],
+[
+"6",
+"+3V3"
+],
+[
+"7",
+"/Top/Sensor - Navigation/BARO2_INT"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"GND"
+],
+[
+"10",
+"+3V3A"
+]
+]
+},
+"C113": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"U102": {
+"value": "TPS62142RGTR",
+"lib": "0_Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm_ThermalVias",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/3V3_SW"
+],
+[
+"2",
+"/Top/Power Supplies/3V3_SW"
+],
+[
+"3",
+"/Top/Power Supplies/3V3_SW"
+],
+[
+"4",
+"/Top/Power Supplies/3V3_PG"
+],
+[
+"5",
+"GND"
+],
+[
+"6",
+"GND"
+],
+[
+"7",
+"GND"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"/Top/Power Supplies/SS{slash}TR"
+],
+[
+"10",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"11",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"12",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"13",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"14",
+"+3V3"
+],
+[
+"15",
+"GND"
+],
+[
+"16",
+"GND"
+],
+[
+"17",
+"GND"
+],
+[
+"17",
+"GND"
+],
+[
+"17",
+"GND"
+],
+[
+"17",
+"GND"
+],
+[
+"17",
+"GND"
+],
+[
+"17",
+"GND"
+]
+]
+},
+"D802": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX3"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX4"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"C110": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D701": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL1_TX"
+],
+[
+"2",
+"Net-(D701-K-Pad2)"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"Net-(D701-K-Pad4)"
+],
+[
+"5",
+"/Top/Connector - Peripherals/TEL1_RX"
+],
+[
+"6",
+"/Top/Connector - Peripherals/TEL1_RX"
+],
+[
+"7",
+"Net-(D701-K-Pad4)"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"Net-(D701-K-Pad2)"
+],
+[
+"10",
+"/Top/Connector - Peripherals/TEL1_TX"
+]
+]
+},
+"R308": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/MCU - IO/F1_PA12"
+]
+]
+},
+"R204": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_CLK"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_SD_CLK"
+]
+]
+},
+"CN704": {
+"value": "SM04B-GHS-TB(LF)(SN)",
+"lib": "0_Conn_JST:JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RNG_TX"
+],
+[
+"3",
+"/Top/Connector - Peripherals/RNG_RX"
+],
+[
+"4",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"R311": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_BOOT0"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R805": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX4"
+]
+]
+},
+"C701": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"R703": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL2_UART1_TX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL2_TX"
+]
+]
+},
+"C101": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R906": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_IO_B_K"
+],
+[
+"2",
+"/Top/MCU - IO/LED_IO_BLUE_B"
+]
+]
+},
+"R206": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT1"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C301": {
+"value": "4u7",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"U202": {
+"value": "ECS-2520MV-160-CN-TR",
+"lib": "0_Oscillator:Oscillator_SMD_ECS_2520MV-4Pin_2.5x2.0mm",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+],
+[
+"3",
+"/Top/MCU - Main FC/OSC_16M00_OUT"
+],
+[
+"4",
+"+3V3"
+]
+]
+},
+"CN705": {
+"value": "SM10B-GHS-TB",
+"lib": "0_Conn_JST:JST_GH_SM10B-GHS-TB_1x10-1MP_P1.25mm_Horizontal",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_TX"
+],
+[
+"3",
+"/Top/Connector - Peripherals/GPS1_RX"
+],
+[
+"4",
+"/Top/Connector - Peripherals/GPS1_I2C1_SCL"
+],
+[
+"5",
+"/Top/Connector - Peripherals/GPS1_I2C1_SDA"
+],
+[
+"6",
+"/Top/Connector - Peripherals/GPS1_SAFETY_SWITCH"
+],
+[
+"7",
+"/Top/Connector - Peripherals/GPS1_SAFETY_LED_B"
+],
+[
+"8",
+"/Top/Connector - Peripherals/GPS1_3V3"
+],
+[
+"9",
+"/Top/Connector - Peripherals/GPS1_BUZZER_B"
+],
+[
+"10",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"D804": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN3"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN4"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"C601": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"VBUS"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C807": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN4"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R828": {
+"value": "23k2",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN5"
+]
+]
+},
+"D805": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN5"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN6"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"C404": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R812": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN4_TIM4_CH4"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN4"
+]
+]
+},
+"R101": {
+"value": "12k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_PR1"
+],
+[
+"2",
+"/Top/Power Supplies/PM02_5V"
+]
+]
+},
+"R502": {
+"value": "2k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/NAV_I2C2_SCL"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R710": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_UART2_RX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_RX"
+]
+]
+},
+"R818": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN6_TIM3_CH2"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN6"
+]
+]
+},
+"R902": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_MAIN_G_K"
+],
+[
+"2",
+"/Top/MCU - Main FC/LED_MAIN_GREEN_B"
+]
+]
+},
+"R804": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX4_TIM5_CH4"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX4"
+]
+]
+},
+"R607": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_H7_SWDIO"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/H7_SWDIO"
+]
+]
+},
+"R822": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN7"
+]
+]
+},
+"C207": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_VDDA"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"U402": {
+"value": "ICM-45686",
+"lib": "0_Package_LGA:Bosch_LGA-14_3x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/IMU2_SPI4_SDO"
+],
+[
+"2",
+"unconnected-(U402-AUX1_SDIO{slash}MAS_DA-Pad2)"
+],
+[
+"3",
+"unconnected-(U402-AUX1_SCLK{slash}MAS_CLK-Pad3)"
+],
+[
+"4",
+"/Top/MCU - Main FC/IMU2_INT1"
+],
+[
+"5",
+"+3V3"
+],
+[
+"6",
+"GND"
+],
+[
+"7",
+"unconnected-(U402-RESV-Pad7)"
+],
+[
+"8",
+"+3V3A"
+],
+[
+"9",
+"unconnected-(U402-INT2{slash}FSYNC{slash}CLKIN-Pad9)"
+],
+[
+"10",
+"unconnected-(U402-AUX1_CS-Pad10)"
+],
+[
+"11",
+"unconnected-(U402-AUX1_SDO-Pad11)"
+],
+[
+"12",
+"/Top/MCU - Main FC/IMU2_SPI4_CS"
+],
+[
+"13",
+"/Top/MCU - Main FC/IMU2_SPI4_CLK"
+],
+[
+"14",
+"/Top/MCU - Main FC/IMU2_SPI4_SDI"
+]
+]
+},
+"R605": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_H7_TX"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/DBG_UART3_TX"
+]
+]
+},
+"D706": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_SAFETY_SWITCH"
+],
+[
+"2",
+"Net-(D706-K-Pad2)"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"/Top/Connector - Peripherals/GPS1_SAFETY_LED_B"
+],
+[
+"5",
+"Net-(D706-K-Pad5)"
+],
+[
+"6",
+"Net-(D706-K-Pad5)"
+],
+[
+"7",
+"/Top/Connector - Peripherals/GPS1_SAFETY_LED_B"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"Net-(D706-K-Pad2)"
+],
+[
+"10",
+"/Top/Connector - Peripherals/GPS1_SAFETY_SWITCH"
+]
+]
+},
+"R611": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_SWDIO"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/F1_SWDIO"
+]
+]
+},
+"C117": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R501": {
+"value": "2k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/NAV_I2C2_SDA"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C202": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C120": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/LDO_EN"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D901": {
+"value": "AAA3528LSEEZGKQBKS",
+"lib": "0_LED_SMD:LED_SMD_2835_Kingbright_AAA3528LSEEZGKQBKS",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_MAIN_R_K"
+],
+[
+"2",
+"+3V3"
+],
+[
+"3",
+"/Top/User - Interface/LED_MAIN_G_K"
+],
+[
+"4",
+"/Top/User - Interface/LED_MAIN_B_K"
+]
+]
+},
+"R811": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN3_TIM4_CH3"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN3"
+]
+]
+},
+"R606": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_H7_RX"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/DBG_UART3_RX"
+]
+]
+},
+"R825": {
+"value": "46k4",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN4"
+],
+[
+"2",
+"/Top/Connector - Actuator/+VSERVO1"
+]
+]
+},
+"C506": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R827": {
+"value": "46k4",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN5"
+],
+[
+"2",
+"/Top/Connector - Actuator/+VSERVO2"
+]
+]
+},
+"R115": {
+"value": "0R",
+"lib": "0_Resistor_SMD:R_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/LDO_EN"
+],
+[
+"2",
+"/Top/Power Supplies/3V3_PG"
+]
+]
+},
+"C706": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"D707": {
+"value": "SP3031-01ETG",
+"lib": "0_Diode_SMD:D_SOD-882",
+"pads": [
+[
+"",
+null
+],
+[
+"",
+null
+],
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_BUZZER_B"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R713": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_I2C1_SDA"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R103": {
+"value": "23k2",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_OV1"
+],
+[
+"2",
+"/Top/Power Supplies/PM02_5V"
+]
+]
+},
+"R702": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL1_UART7_RX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL1_RX"
+]
+]
+},
+"R112": {
+"value": "80k6",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_ILIM"
+]
+]
+},
+"C309": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R114": {
+"value": "510R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/Power Supplies/3V3_LED_A"
+]
+]
+},
+"R814": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN3"
+]
+]
+},
+"R309": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_SAFETY_SWITCH"
+]
+]
+},
+"R306": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_ADC1_IN5"
+],
+[
+"2",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN5"
+]
+]
+},
+"D703": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"2",
+"Net-(D703-K-Pad2)"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"Net-(D703-K-Pad4)"
+],
+[
+"5",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"6",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"7",
+"Net-(D703-K-Pad4)"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"Net-(D703-K-Pad2)"
+],
+[
+"10",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+]
+]
+},
+"L101": {
+"value": "ASMPH-0603-R33M-T",
+"lib": "0_Inductor_SMD:L_0603_1608Metric",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Power Supplies/+5V_BUCK"
+]
+]
+},
+"R609": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/H7_TARGET_VREF33"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C310": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_ADC1_IN4"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R821": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN8"
+]
+]
+},
+"D803": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN1"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN2"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"TP604": {
+"value": "F1_SWCLK",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_SWCLK"
+]
+]
+},
+"C801": {
+"value": "68u",
+"lib": "0_Capacitor_SMD:CP_EIA-6032-28_Kemet-C",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"B901": {
+"value": "PTS815SJM250SMTRLFS",
+"lib": "0_Switch:SW_Push_SPST_NO_CK_PTS815_4.2x3.2mm_H2.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/RESET_B"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/RESET_B"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"GND"
+]
+]
+},
+"R815": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN2"
+]
+]
+},
+"R705": {
+"value": "2k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C214": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/USB_FS_VBUS"
+]
+]
+},
+"R310": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_PB11"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"D708": {
+"value": "SP3031-01ETG",
+"lib": "0_Diode_SMD:D_SOD-882",
+"pads": [
+[
+"",
+null
+],
+[
+"",
+null
+],
+[
+"1",
+"/Top/Connector - Peripherals/RC_IN_TR"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C122": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C805": {
+"value": "22u",
+"lib": "0_Capacitor_SMD:C_1210_3225Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C304": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C603": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/F1_TARGET_VREF33"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C803": {
+"value": "22u",
+"lib": "0_Capacitor_SMD:C_1210_3225Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D104": {
+"value": "19-21/GHC-YR1S2/4T",
+"lib": "0_LED_SMD:LED_0603_1608Metric",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/3V3_LED_A"
+]
+]
+},
+"R111": {
+"value": "2k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"Net-(D103-A)"
+],
+[
+"2",
+"+5V"
+]
+]
+},
+"D103": {
+"value": "19-21/GHC-YR1S2/4T",
+"lib": "0_LED_SMD:LED_0603_1608Metric",
+"pads": [
+[
+"1",
+"Net-(D103-K)"
+],
+[
+"2",
+"Net-(D103-A)"
+]
+]
+},
+"C112": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN804": {
+"value": "TSW-101-22-G-T-RA",
+"lib": "0_Conn_PinHeader:SAMTEC_TSW-101-22-G-T-RA",
+"pads": [
+[
+"1a",
+"GND"
+],
+[
+"1b",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"1c",
+"unconnected-(CN804-Pad1c)"
+]
+]
+},
+"L102": {
+"value": "PCR0420-3R3-M",
+"lib": "0_Inductor_SMD:L_JIERR_PCR0420",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/3V3_SW"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R808": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX1"
+]
+]
+},
+"C806": {
+"value": "22u",
+"lib": "0_Capacitor_SMD:C_1210_3225Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R904": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_IO_R_K"
+],
+[
+"2",
+"/Top/MCU - IO/LED_IO_RED_B"
+]
+]
+},
+"CN801": {
+"value": "TSW-104-08-F-T-RA",
+"lib": "0_Conn_PinHeader:SAMTEC_TSW-104-08-F-T-RA",
+"pads": [
+[
+"1a",
+"GND"
+],
+[
+"1b",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"1c",
+"/Top/Connector - Actuator/AUX1"
+],
+[
+"2a",
+"GND"
+],
+[
+"2b",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"2c",
+"/Top/Connector - Actuator/AUX2"
+],
+[
+"3a",
+"GND"
+],
+[
+"3b",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"3c",
+"/Top/Connector - Actuator/AUX3"
+],
+[
+"4a",
+"GND"
+],
+[
+"4b",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"4c",
+"/Top/Connector - Actuator/AUX4"
+]
+]
+},
+"R823": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN6"
+]
+]
+},
+"TP103": {
+"value": "3V3A",
+"lib": "0_TestPoint:TestPoint_NoSilk_D1.0mm_Top",
+"pads": [
+[
+"1",
+"+3V3A"
+]
+]
+},
+"C109": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"NT502": {
+"value": "GND",
+"lib": "0_NetTie:NetTie-2_SMD_Pad0.15mm",
+"pads": [
+[
+"1",
+"/Top/Sensor - Navigation/BARO2_SA0"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R203": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/OSC_16M00_OUT"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_CLK_16M00"
+]
+]
+},
+"U101": {
+"value": "TPS2121RUX",
+"lib": "0_Package_DFN_QFN:Texas_VQFN-HR-12_2x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"VBUS"
+],
+[
+"3",
+"/Top/Power Supplies/PMUX_CP2"
+],
+[
+"4",
+"/Top/Power Supplies/PMUX_OV2"
+],
+[
+"5",
+"/Top/Power Supplies/PMUX_OV1"
+],
+[
+"6",
+"/Top/Power Supplies/PMUX_PR1"
+],
+[
+"7",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"8",
+"+5V"
+],
+[
+"9",
+"/Top/Power Supplies/PMUX_ST"
+],
+[
+"10",
+"/Top/Power Supplies/PMUX_ILIM"
+],
+[
+"11",
+"/Top/Power Supplies/PMUX_SS"
+],
+[
+"12",
+"GND"
+]
+]
+},
+"Q701": {
+"value": "2SK3018W",
+"lib": "0_Package_TO_SOT_SMD:SOT-323_SC-70",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/BUZZER_TIM3_CH3"
+],
+[
+"2",
+"GND"
+],
+[
+"3",
+"/Top/Connector - Peripherals/GPS1_BUZZER_B"
+]
+]
+},
+"R303": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_UART2_TX"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_UART6_RX"
+]
+]
+},
+"R312": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/MCU - IO/F1_BOOT0"
+]
+]
+},
+"C111": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R807": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX2"
+]
+]
+},
+"R704": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL2_UART1_RX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL2_RX"
+]
+]
+},
+"R826": {
+"value": "23k2",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN4"
+]
+]
+},
+"R110": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_ST"
+]
+]
+},
+"CN702": {
+"value": "SM06B-GHS-TB(LF)(SN)",
+"lib": "0_Conn_JST:JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/TEL2_TX"
+],
+[
+"3",
+"/Top/Connector - Peripherals/TEL2_RX"
+],
+[
+"4",
+"unconnected-(CN702-Pin_4-Pad4)"
+],
+[
+"5",
+"unconnected-(CN702-Pin_5-Pad5)"
+],
+[
+"6",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"R201": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_VDDA"
+]
+]
+},
+"U601": {
+"value": "USBLC6-2SC6",
+"lib": "0_Package_TO_SOT_SMD:SOT-23-6",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/USB_D_N"
+],
+[
+"2",
+"GND"
+],
+[
+"3",
+"/Top/Connector - USB & Debug/USB_D_P"
+],
+[
+"4",
+"/Top/Connector - USB & Debug/USB_FS_D_P"
+],
+[
+"5",
+"VBUS"
+],
+[
+"6",
+"/Top/Connector - USB & Debug/USB_FS_D_N"
+]
+]
+},
+"C204": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C306": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_VDDA"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R314": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/RCIN_TIM1_CH1"
+],
+[
+"2",
+"/Top/MCU - IO/RC_IN_BUFFER"
+]
+]
+},
+"D801": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX1"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX2"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"C302": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R108": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_OV2"
+]
+]
+},
+"R305": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_ADC1_IN4"
+],
+[
+"2",
+"/Top/Connector - Actuator/SERVO_V_ADC1_IN4"
+]
+]
+},
+"TP605": {
+"value": "RESET_B",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/RESET_B"
+]
+]
+},
+"R813": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN4"
+]
+]
+},
+"R612": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_SWCLK"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/F1_SWCLK"
+]
+]
+},
+"C307": {
+"value": "2u2",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_VDDA"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C121": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"TP104": {
+"value": "GND",
+"lib": "0_TestPoint:TestPoint_NoSilk_D1.0mm_Top",
+"pads": [
+[
+"1",
+"GND"
+]
+]
+},
+"R113": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/3V3_PG"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"TP602": {
+"value": "F1_TX",
+"lib": "0_TestPoint:TestPoint_Pad_D1.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_F1_TX"
+]
+]
+},
+"U503": {
+"value": "IST8310",
+"lib": "0_Package_LGA:LGA-16_3x3mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/NAV_I2C2_SCL"
+],
+[
+"2",
+"+3V3A"
+],
+[
+"3",
+"unconnected-(U503-NC-Pad3)"
+],
+[
+"4",
+"unconnected-(U503-NC-Pad4)"
+],
+[
+"5",
+"GND"
+],
+[
+"6",
+"GND"
+],
+[
+"7",
+"unconnected-(U503-VPP-Pad7)"
+],
+[
+"8",
+"unconnected-(U503-NC-Pad8)"
+],
+[
+"9",
+"GND"
+],
+[
+"10",
+"/Top/Sensor - Navigation/MAG_C1"
+],
+[
+"11",
+"GND"
+],
+[
+"12",
+"unconnected-(U503-NC-Pad12)"
+],
+[
+"13",
+"+3V3"
+],
+[
+"14",
+"unconnected-(U503-~{RST}-Pad14)"
+],
+[
+"15",
+"unconnected-(U503-DRDY-Pad15)"
+],
+[
+"16",
+"/Top/MCU - Main FC/NAV_I2C2_SDA"
+]
+]
+},
+"R603": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/USB_FS_VBUS"
+],
+[
+"2",
+"VBUS"
+]
+]
+},
+"R107": {
+"value": "23k2",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_OV2"
+],
+[
+"2",
+"VBUS"
+]
+]
+},
+"C106": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"VBUS"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN803": {
+"value": "TSW-104-08-F-T-RA",
+"lib": "0_Conn_PinHeader:SAMTEC_TSW-104-08-F-T-RA",
+"pads": [
+[
+"1a",
+"GND"
+],
+[
+"1b",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"1c",
+"/Top/Connector - Actuator/MAIN5"
+],
+[
+"2a",
+"GND"
+],
+[
+"2b",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"2c",
+"/Top/Connector - Actuator/MAIN6"
+],
+[
+"3a",
+"GND"
+],
+[
+"3b",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"3c",
+"/Top/Connector - Actuator/MAIN7"
+],
+[
+"4a",
+"GND"
+],
+[
+"4b",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"4c",
+"/Top/Connector - Actuator/MAIN8"
+]
+]
+},
+"R208": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT3"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R817": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN5_TIM3_CH1"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN5"
+]
+]
+},
+"C311": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - IO/F1_ADC1_IN5"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C211": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN805": {
+"value": "TSW-101-22-G-T-RA",
+"lib": "0_Conn_PinHeader:SAMTEC_TSW-101-22-G-T-RA",
+"pads": [
+[
+"1a",
+"GND"
+],
+[
+"1b",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"1c",
+"unconnected-(CN805-Pad1c)"
+]
+]
+},
+"U301": {
+"value": "STM32F100C8T6B",
+"lib": "0_Package_QFP:LQFP-48_7x7mm_P0.5mm",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"/Top/MCU - IO/F1_PC13"
+],
+[
+"3",
+"/Top/MCU - IO/F1_PC14"
+],
+[
+"4",
+"/Top/MCU - IO/F1_PC15"
+],
+[
+"5",
+"/Top/MCU - IO/F1_CLK_24M00"
+],
+[
+"6",
+"/Top/MCU - IO/F1_PD1"
+],
+[
+"7",
+"/Top/MCU - IO/F1_RESET_B"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"/Top/MCU - IO/F1_VDDA"
+],
+[
+"10",
+"/Top/Connector - Actuator/MAIN1_TIM2_CH1"
+],
+[
+"11",
+"/Top/Connector - Actuator/MAIN2_TIM2_CH2"
+],
+[
+"12",
+"/Top/MCU - IO/F1_UART2_TX"
+],
+[
+"13",
+"/Top/MCU - IO/F1_UART2_RX"
+],
+[
+"14",
+"/Top/MCU - IO/F1_ADC1_IN4"
+],
+[
+"15",
+"/Top/MCU - IO/F1_ADC1_IN5"
+],
+[
+"16",
+"/Top/Connector - Actuator/MAIN5_TIM3_CH1"
+],
+[
+"17",
+"/Top/Connector - Actuator/MAIN6_TIM3_CH2"
+],
+[
+"18",
+"/Top/Connector - Actuator/MAIN7_TIM3_CH3"
+],
+[
+"19",
+"/Top/Connector - Actuator/MAIN8_TIM3_CH4"
+],
+[
+"20",
+"/Top/MCU - IO/F1_BOOT1"
+],
+[
+"21",
+"/Top/MCU - IO/F1_PB10"
+],
+[
+"22",
+"/Top/MCU - IO/F1_PB11"
+],
+[
+"23",
+"GND"
+],
+[
+"24",
+"+3V3"
+],
+[
+"25",
+"/Top/MCU - IO/F1_PB12"
+],
+[
+"26",
+"/Top/Connector - Peripherals/GPS1_SAFETY_LED_B"
+],
+[
+"27",
+"/Top/MCU - IO/LED_IO_BLUE_B"
+],
+[
+"28",
+"/Top/MCU - IO/LED_IO_RED_B"
+],
+[
+"29",
+"/Top/MCU - IO/RCIN_TIM1_CH1"
+],
+[
+"30",
+"/Top/Connector - USB & Debug/DBG_UART1_TX"
+],
+[
+"31",
+"/Top/MCU - IO/F1_PA10"
+],
+[
+"32",
+"/Top/MCU - IO/LED_IO_GREEN_B"
+],
+[
+"33",
+"/Top/MCU - IO/F1_PA12"
+],
+[
+"34",
+"/Top/Connector - USB & Debug/F1_SWDIO"
+],
+[
+"35",
+"GND"
+],
+[
+"36",
+"+3V3"
+],
+[
+"37",
+"/Top/Connector - USB & Debug/F1_SWCLK"
+],
+[
+"38",
+"/Top/MCU - IO/F1_PA15"
+],
+[
+"39",
+"/Top/MCU - IO/F1_PB3"
+],
+[
+"40",
+"/Top/MCU - IO/F1_PB4"
+],
+[
+"41",
+"/Top/Connector - Peripherals/GPS1_SAFETY_SWITCH"
+],
+[
+"42",
+"/Top/MCU - IO/F1_PB6"
+],
+[
+"43",
+"/Top/MCU - IO/F1_PB7"
+],
+[
+"44",
+"/Top/MCU - IO/F1_BOOT0"
+],
+[
+"45",
+"/Top/Connector - Actuator/MAIN3_TIM4_CH3"
+],
+[
+"46",
+"/Top/Connector - Actuator/MAIN4_TIM4_CH4"
+],
+[
+"47",
+"GND"
+],
+[
+"48",
+"+3V3"
+]
+]
+},
+"D201": {
+"value": "BAT54XV2T1G",
+"lib": "0_Diode_SMD:D_SOD-523",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/RESET_B"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_RESET_B"
+]
+]
+},
+"C104": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R604": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/USB_FS_VBUS"
+]
+]
+},
+"C108": {
+"value": "10n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_SS"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R601": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/USB_CC2"
+]
+]
+},
+"R202": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/MCU - Main FC/H7_BOOT0"
+]
+]
+},
+"C312": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R105": {
+"value": "16k5",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PMUX_CP2"
+],
+[
+"2",
+"VBUS"
+]
+]
+},
+"C206": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R106": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Power Supplies/PMUX_CP2"
+]
+]
+},
+"R608": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/DBG_H7_SWCLK"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/H7_SWCLK"
+]
+]
+},
+"C504": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN101": {
+"value": "MOLEX 5024940670",
+"lib": "0_Conn_Molex:Molex_CLIK-Mate_502494-0670_1x06-1MP_P2.00mm_Horizontal",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"3",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"4",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"5",
+"GND"
+],
+[
+"6",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"TP102": {
+"value": "5V",
+"lib": "0_TestPoint:TestPoint_NoSilk_D1.0mm_Top",
+"pads": [
+[
+"1",
+"+5V"
+]
+]
+},
+"R709": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_UART2_TX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_TX"
+]
+]
+},
+"R816": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN1"
+]
+]
+},
+"D301": {
+"value": "BAT54XV2T1G",
+"lib": "0_Diode_SMD:D_SOD-523",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/RESET_B"
+],
+[
+"2",
+"/Top/MCU - IO/F1_RESET_B"
+]
+]
+},
+"C105": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R801": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX1_TIM5_CH1"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX1"
+]
+]
+},
+"R512": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Sensor - Navigation/BARO2_INT"
+]
+]
+},
+"D702": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/TEL2_TX"
+],
+[
+"2",
+"Net-(D702-K-Pad2)"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"Net-(D702-K-Pad4)"
+],
+[
+"5",
+"/Top/Connector - Peripherals/TEL2_RX"
+],
+[
+"6",
+"/Top/Connector - Peripherals/TEL2_RX"
+],
+[
+"7",
+"Net-(D702-K-Pad4)"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"Net-(D702-K-Pad2)"
+],
+[
+"10",
+"/Top/Connector - Peripherals/TEL2_TX"
+]
+]
+},
+"C209": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_RESET_B"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R708": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/RNG_UART8_RX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RNG_RX"
+]
+]
+},
+"D709": {
+"value": "BAT54XV2T1G",
+"lib": "0_Diode_SMD:D_SOD-523",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_BUZZER_B"
+]
+]
+},
+"C201": {
+"value": "4u7",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C114": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/+5V_BUCK"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R803": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX3_TIM5_CH3"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX3"
+]
+]
+},
+"R205": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT0"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"R313": {
+"value": "100k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RC_IN"
+]
+]
+},
+"R810": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN2_TIM2_CH2"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN2"
+]
+]
+},
+"R802": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/AUX2_TIM5_CH2"
+],
+[
+"2",
+"/Top/Connector - Actuator/AUX2"
+]
+]
+},
+"D806": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN7"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN8"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"D705": {
+"value": "PESD4USB3BBTBR-QZ",
+"lib": "0_Package_DFN_QFN:Nexperia_SOT1176-2_DFN-10_1x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_TX"
+],
+[
+"2",
+"/Top/Connector - Peripherals/GPS1_RX"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"/Top/Connector - Peripherals/GPS1_I2C1_SCL"
+],
+[
+"5",
+"/Top/Connector - Peripherals/GPS1_I2C1_SDA"
+],
+[
+"6",
+"/Top/Connector - Peripherals/GPS1_I2C1_SDA"
+],
+[
+"7",
+"/Top/Connector - Peripherals/GPS1_I2C1_SCL"
+],
+[
+"8",
+"GND"
+],
+[
+"9",
+"/Top/Connector - Peripherals/GPS1_RX"
+],
+[
+"10",
+"/Top/Connector - Peripherals/GPS1_TX"
+]
+]
+},
+"C503": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C505": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C203": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C507": {
+"value": "4u7",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Sensor - Navigation/MAG_C1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R209": {
+"value": "10k",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_SDMMC1_CMD"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C208": {
+"value": "2u2",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_VDDA"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"TP101": {
+"value": "3V3",
+"lib": "0_TestPoint:TestPoint_NoSilk_D1.0mm_Top",
+"pads": [
+[
+"1",
+"+3V3"
+]
+]
+},
+"U401": {
+"value": "ICM-45686",
+"lib": "0_Package_LGA:Bosch_LGA-14_3x2.5mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/IMU1_SPI1_SDO"
+],
+[
+"2",
+"unconnected-(U401-AUX1_SDIO{slash}MAS_DA-Pad2)"
+],
+[
+"3",
+"unconnected-(U401-AUX1_SCLK{slash}MAS_CLK-Pad3)"
+],
+[
+"4",
+"/Top/MCU - Main FC/IMU1_INT1"
+],
+[
+"5",
+"+3V3"
+],
+[
+"6",
+"GND"
+],
+[
+"7",
+"unconnected-(U401-RESV-Pad7)"
+],
+[
+"8",
+"+3V3A"
+],
+[
+"9",
+"unconnected-(U401-INT2{slash}FSYNC{slash}CLKIN-Pad9)"
+],
+[
+"10",
+"unconnected-(U401-AUX1_CS-Pad10)"
+],
+[
+"11",
+"unconnected-(U401-AUX1_SDO-Pad11)"
+],
+[
+"12",
+"/Top/MCU - Main FC/IMU1_SPI1_CS"
+],
+[
+"13",
+"/Top/MCU - Main FC/IMU1_SPI1_CLK"
+],
+[
+"14",
+"/Top/MCU - Main FC/IMU1_SPI1_SDI"
+]
+]
+},
+"R613": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/F1_TARGET_VREF33"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"U303": {
+"value": "SN74LVC1G34DCKR",
+"lib": "0_Package_TO_SOT_SMD:Texas_DCK0005A_SC-70-5_2x1.25mm_P0.65mm",
+"pads": [
+[
+"1",
+"unconnected-(U303-NC-Pad1)"
+],
+[
+"2",
+"/Top/Connector - Peripherals/RC_IN"
+],
+[
+"3",
+"GND"
+],
+[
+"4",
+"/Top/MCU - IO/RC_IN_BUFFER"
+],
+[
+"5",
+"+3V3"
+]
+]
+},
+"R820": {
+"value": "22R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/MAIN8_TIM3_CH4"
+],
+[
+"2",
+"/Top/Connector - Actuator/MAIN8"
+]
+]
+},
+"R903": {
+"value": "220R",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/User - Interface/LED_MAIN_B_K"
+],
+[
+"2",
+"/Top/MCU - Main FC/LED_MAIN_BLUE_B"
+]
+]
+},
+"C802": {
+"value": "68u",
+"lib": "0_Capacitor_SMD:CP_EIA-6032-28_Kemet-C",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C118": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R711": {
+"value": "0R",
+"lib": "0_Resistor_SMD:R_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_3V3"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"C103": {
+"value": "10u",
+"lib": "0_Capacitor_SMD:C_0805_2012Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C502": {
+"value": "100n",
+"lib": "0_Capacitor_SMD:C_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3A"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"R602": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"GND"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/USB_CC1"
+]
+]
+},
+"U201": {
+"value": "STM32H743VIT6",
+"lib": "0_Package_QFP:LQFP-100_14x14mm_P0.5mm",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/LED_MAIN_RED_B"
+],
+[
+"2",
+"/Top/MCU - Main FC/LED_MAIN_BLUE_B"
+],
+[
+"3",
+"/Top/MCU - Main FC/LED_MAIN_GREEN_B"
+],
+[
+"4",
+"/Top/MCU - Main FC/H7_PE5"
+],
+[
+"5",
+"/Top/MCU - Main FC/H7_PE6"
+],
+[
+"6",
+"+3V3"
+],
+[
+"7",
+"/Top/MCU - Main FC/H7_PC13"
+],
+[
+"8",
+"/Top/MCU - Main FC/H7_PC14"
+],
+[
+"9",
+"/Top/MCU - Main FC/H7_PC15"
+],
+[
+"10",
+"GND"
+],
+[
+"11",
+"+3V3"
+],
+[
+"12",
+"/Top/MCU - Main FC/H7_CLK_16M00"
+],
+[
+"13",
+"/Top/MCU - Main FC/H7_PH1"
+],
+[
+"14",
+"/Top/MCU - Main FC/H7_RESET_B"
+],
+[
+"15",
+"/Top/MCU - Main FC/H7_ADC123_INP10"
+],
+[
+"16",
+"/Top/MCU - Main FC/H7_ADC123_INP11"
+],
+[
+"17",
+"/Top/MCU - Main FC/H7_PC2_C"
+],
+[
+"18",
+"/Top/MCU - Main FC/H7_PC3_C"
+],
+[
+"19",
+"GND"
+],
+[
+"20",
+"/Top/MCU - Main FC/H7_VDDA"
+],
+[
+"21",
+"/Top/MCU - Main FC/H7_VDDA"
+],
+[
+"22",
+"/Top/Connector - Actuator/AUX1_TIM5_CH1"
+],
+[
+"23",
+"/Top/Connector - Actuator/AUX2_TIM5_CH2"
+],
+[
+"24",
+"/Top/Connector - Actuator/AUX3_TIM5_CH3"
+],
+[
+"25",
+"/Top/Connector - Actuator/AUX4_TIM5_CH4"
+],
+[
+"26",
+"GND"
+],
+[
+"27",
+"+3V3"
+],
+[
+"28",
+"/Top/MCU - Main FC/IMU1_SPI1_CS"
+],
+[
+"29",
+"/Top/MCU - Main FC/IMU1_SPI1_CLK"
+],
+[
+"30",
+"/Top/MCU - Main FC/IMU1_SPI1_SDO"
+],
+[
+"31",
+"/Top/MCU - Main FC/IMU1_SPI1_SDI"
+],
+[
+"32",
+"/Top/MCU - Main FC/IMU1_INT1"
+],
+[
+"33",
+"/Top/MCU - Main FC/H7_PC5"
+],
+[
+"34",
+"/Top/MCU - Main FC/BUZZER_TIM3_CH3"
+],
+[
+"35",
+"/Top/MCU - Main FC/H7_PB1"
+],
+[
+"36",
+"/Top/MCU - Main FC/H7_PB2"
+],
+[
+"37",
+"/Top/Connector - Peripherals/TEL1_UART7_RX"
+],
+[
+"38",
+"/Top/Connector - Peripherals/TEL1_UART7_TX"
+],
+[
+"39",
+"/Top/Connector - Peripherals/SPARE1_TIM1_CH1"
+],
+[
+"40",
+"/Top/MCU - Main FC/H7_PE10"
+],
+[
+"41",
+"/Top/MCU - Main FC/IMU2_SPI4_CS"
+],
+[
+"42",
+"/Top/MCU - Main FC/IMU2_SPI4_CLK"
+],
+[
+"43",
+"/Top/MCU - Main FC/IMU2_SPI4_SDO"
+],
+[
+"44",
+"/Top/MCU - Main FC/IMU2_SPI4_SDI"
+],
+[
+"45",
+"/Top/MCU - Main FC/IMU2_INT1"
+],
+[
+"46",
+"/Top/MCU - Main FC/NAV_I2C2_SCL"
+],
+[
+"47",
+"/Top/MCU - Main FC/NAV_I2C2_SDA"
+],
+[
+"48",
+"/Top/MCU - Main FC/H7_VCAP1"
+],
+[
+"49",
+"GND"
+],
+[
+"50",
+"+3V3"
+],
+[
+"51",
+"/Top/MCU - Main FC/H7_PB12"
+],
+[
+"52",
+"/Top/MCU - Main FC/H7_PB13"
+],
+[
+"53",
+"/Top/Connector - Peripherals/TEL2_UART1_TX"
+],
+[
+"54",
+"/Top/Connector - Peripherals/TEL2_UART1_RX"
+],
+[
+"55",
+"/Top/Connector - USB & Debug/DBG_UART3_TX"
+],
+[
+"56",
+"/Top/Connector - USB & Debug/DBG_UART3_RX"
+],
+[
+"57",
+"/Top/MCU - Main FC/H7_PD10"
+],
+[
+"58",
+"/Top/MCU - Main FC/H7_PD11"
+],
+[
+"59",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"60",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"61",
+"/Top/Connector - Peripherals/SPARE2_TIM4_CH3"
+],
+[
+"62",
+"/Top/Connector - Peripherals/SPARE3_TIM4_CH4"
+],
+[
+"63",
+"/Top/MCU - Main FC/H7_UART6_TX"
+],
+[
+"64",
+"/Top/MCU - Main FC/H7_UART6_RX"
+],
+[
+"65",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT0"
+],
+[
+"66",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT1"
+],
+[
+"67",
+"/Top/MCU - Main FC/H7_PA8"
+],
+[
+"68",
+"/Top/Connector - USB & Debug/USB_FS_VBUS"
+],
+[
+"69",
+"/Top/MCU - Main FC/H7_PA10"
+],
+[
+"70",
+"/Top/Connector - USB & Debug/USB_FS_D_N"
+],
+[
+"71",
+"/Top/Connector - USB & Debug/USB_FS_D_P"
+],
+[
+"72",
+"/Top/Connector - USB & Debug/H7_SWDIO"
+],
+[
+"73",
+"/Top/MCU - Main FC/H7_VCAP2"
+],
+[
+"74",
+"GND"
+],
+[
+"75",
+"+3V3"
+],
+[
+"76",
+"/Top/Connector - USB & Debug/H7_SWCLK"
+],
+[
+"77",
+"/Top/MCU - Main FC/H7_PA15"
+],
+[
+"78",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT2"
+],
+[
+"79",
+"/Top/MCU - Main FC/H7_SDMMC1_DAT3"
+],
+[
+"80",
+"/Top/MCU - Main FC/H7_SD_CLK"
+],
+[
+"81",
+"/Top/MCU - Main FC/H7_PD0"
+],
+[
+"82",
+"/Top/MCU - Main FC/H7_PD1"
+],
+[
+"83",
+"/Top/MCU - Main FC/H7_SDMMC1_CMD"
+],
+[
+"84",
+"/Top/MCU - Main FC/H7_PD3"
+],
+[
+"85",
+"/Top/MCU - Main FC/H7_PD4"
+],
+[
+"86",
+"/Top/Connector - Peripherals/GPS1_UART2_TX"
+],
+[
+"87",
+"/Top/Connector - Peripherals/GPS1_UART2_RX"
+],
+[
+"88",
+"/Top/MCU - Main FC/H7_PD7"
+],
+[
+"89",
+"/Top/MCU - Main FC/H7_PB3"
+],
+[
+"90",
+"/Top/MCU - Main FC/H7_PB4"
+],
+[
+"91",
+"/Top/MCU - Main FC/H7_PB5"
+],
+[
+"92",
+"/Top/MCU - Main FC/H7_PB6"
+],
+[
+"93",
+"/Top/MCU - Main FC/H7_PB7"
+],
+[
+"94",
+"/Top/MCU - Main FC/H7_BOOT0"
+],
+[
+"95",
+"/Top/Connector - Peripherals/GPS1_I2C1_SCL"
+],
+[
+"96",
+"/Top/Connector - Peripherals/GPS1_I2C1_SDA"
+],
+[
+"97",
+"/Top/Connector - Peripherals/RNG_UART8_RX"
+],
+[
+"98",
+"/Top/Connector - Peripherals/RNG_UART8_TX"
+],
+[
+"99",
+"GND"
+],
+[
+"100",
+"+3V3"
+]
+]
+},
+"R712": {
+"value": "5k1",
+"lib": "0_Resistor_SMD:R_0402_1005Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/GPS1_I2C1_SCL"
+],
+[
+"2",
+"+3V3"
+]
+]
+},
+"D808": {
+"value": "SMF8.5A",
+"lib": "0_Diode_SMD:D_SOD-123FL",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO2"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D101": {
+"value": "SZSMF5.0A",
+"lib": "0_Diode_SMD:D_SOD-123FL",
+"pads": [
+[
+"1",
+"/Top/Power Supplies/PM02_5V"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D106": {
+"value": "MBR230LSFT1G",
+"lib": "0_Diode_SMD:D_SOD-123FL",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"VBUS"
+]
+]
+},
+"C212": {
+"value": "2u2",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_VCAP1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"C213": {
+"value": "2u2",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"/Top/MCU - Main FC/H7_VCAP2"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"CN602": {
+"value": "SM06B-SRSS-TB(LF)(SN)",
+"lib": "0_Conn_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal",
+"pads": [
+[
+"1",
+"/Top/Connector - USB & Debug/H7_TARGET_VREF33"
+],
+[
+"2",
+"/Top/Connector - USB & Debug/DBG_H7_TX"
+],
+[
+"3",
+"/Top/Connector - USB & Debug/DBG_H7_RX"
+],
+[
+"4",
+"/Top/Connector - USB & Debug/DBG_H7_SWDIO"
+],
+[
+"5",
+"/Top/Connector - USB & Debug/DBG_H7_SWCLK"
+],
+[
+"6",
+"GND"
+],
+[
+"MP",
+"GND"
+],
+[
+"MP",
+"GND"
+]
+]
+},
+"D807": {
+"value": "SMF8.5A",
+"lib": "0_Diode_SMD:D_SOD-123FL",
+"pads": [
+[
+"1",
+"/Top/Connector - Actuator/+VSERVO1"
+],
+[
+"2",
+"GND"
+]
+]
+},
+"D102": {
+"value": "PESD5V0U2BT,215",
+"lib": "0_Package_TO_SOT_SMD:SOT-23",
+"pads": [
+[
+"1",
+"/Top/Connector - Peripherals/EXT_I2C4_SDA"
+],
+[
+"2",
+"/Top/Connector - Peripherals/EXT_I2C4_SCL"
+],
+[
+"3",
+"GND"
+]
+]
+},
+"D105": {
+"value": "MBR230LSFT1G",
+"lib": "0_Diode_SMD:D_SOD-123FL",
+"pads": [
+[
+"1",
+"+5V"
+],
+[
+"2",
+"/Top/Power Supplies/PM02_5V"
+]
+]
+},
+"S***": {
+"value": "NP_LOGO",
+"lib": "0_Graphics:NP_Logo_Copper_4mm",
+"pads": []
+},
+"B902": {
+"value": "PTS815SJM250SMTRLFS",
+"lib": "0_Switch:SW_Push_SPST_NO_CK_PTS815_4.2x3.2mm_H2.5mm",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"+3V3"
+],
+[
+"3",
+"/Top/MCU - Main FC/H7_BOOT0"
+],
+[
+"4",
+"/Top/MCU - Main FC/H7_BOOT0"
+]
+]
+},
+"C216": {
+"value": "2u2",
+"lib": "0_Capacitor_SMD:C_0603_1608Metric_NomDensity",
+"pads": [
+[
+"1",
+"+3V3"
+],
+[
+"2",
+"GND"
+]
+]
+}
+}

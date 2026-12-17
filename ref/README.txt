@@ -1,0 +1,1 @@
+Source: github.com/natchpai/AeroOptix-Horizon @2c7ed02 (2026-12-05, Rev A release files). aoh_revA_pads.json = every footprint pad and its net, parsed from hardware/AO-Horizon/AO-Horizon.kicad_pcb with tools/pcb_pads.py.

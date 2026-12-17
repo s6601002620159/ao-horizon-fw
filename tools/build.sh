@@ -50,6 +50,17 @@ case "$WHAT" in
     # px4io image must carry that file name inside the FMU ROMFS.
     cp "$OUT/kmutnb_ao-horizon-io_default.bin" "$REPO/boards/kmutnb/ao-horizon/extras/px4_io-v2_default.bin"
     rsync -a "$REPO/boards/kmutnb/ao-horizon/extras/" "$PX4/boards/kmutnb/ao-horizon/extras/"
+    # first SWD flash of the F100: stock PX4 IO bootloader (runs on HSI, 4 KB) + this px4io at 0x08001000
+    cp "$PX4/boards/px4/io-v2/extras/px4_io-v2_bootloader.bin" "$OUT/"
+    python3 - "$OUT" <<'PY'
+import sys, os
+out = sys.argv[1]
+bl = open(os.path.join(out, 'px4_io-v2_bootloader.bin'), 'rb').read()
+app = open(os.path.join(out, 'kmutnb_ao-horizon-io_default.bin'), 'rb').read()
+assert len(bl) <= 0x1000 and 0x1000 + len(app) <= 64 * 1024, (len(bl), len(app))
+open(os.path.join(out, 'kmutnb_ao-horizon-io_combined_bl+app.bin'), 'wb').write(bl + b'\xff' * (0x1000 - len(bl)) + app)
+print('io combined', 0x1000 + len(app), 'bytes')
+PY
     ;;&
   app|all)
     build kmutnb_ao-horizon_default
@@ -68,3 +79,14 @@ PY
     ;;
 esac
 ls -la "$OUT"
+# provenance: which PX4 tree state produced these images
+{
+  echo "built $(date -Iseconds) on $(hostname) by tools/build.sh $WHAT"
+  echo "PX4 tree $PX4 HEAD $(git -C "$PX4" rev-parse --short HEAD) ($(git -C "$PX4" describe --tags --always 2>/dev/null))"
+  echo "PX4 tree local changes (tracked files): $(git -C "$PX4" status --short | grep -vc '^??') files, diff sha256 $(git -C "$PX4" diff | sha256sum | cut -c1-16)"
+  echo "this repo $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null)$(git -C "$REPO" diff --quiet -- boards 2>/dev/null || echo ' + uncommitted board changes')"
+  echo
+  (cd "$OUT" && md5sum *.bin *.px4 2>/dev/null)
+} > "$OUT/BUILD_INFO.txt"
+git -C "$PX4" diff > "$OUT/px4_tree_local.diff"
+echo "== wrote $OUT/BUILD_INFO.txt"

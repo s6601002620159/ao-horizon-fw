@@ -72,17 +72,17 @@ static uint32_t g_ledmap[] = {
 	GPIO_nLED_GREEN,   // Indexed by BOARD_LED_GREEN
 	GPIO_nLED_BLUE,    // Indexed by BOARD_LED_BLUE
 	GPIO_nLED_RED,     // Indexed by BOARD_LED_RED
-	GPIO_nSAFETY_SWITCH_LED_OUT,  // Indexed by LED_SAFETY by xlatpx4
+	0,                            // Indexed by LED_SAFETY by xlatpx4 (on the F100)
 };
 
 #else
 
 #  define xlat(p) (p)
 static uint32_t g_ledmap[] = {
-	GPIO_nLED_BLUE,                     // Indexed by LED_BLUE
-	GPIO_nLED_RED,                      // Indexed by LED_RED, LED_AMBER
-	0,                                  // Indexed by LED_SAFETY (defaulted to an input)
-	0,                                  // Indexed by LED_GREEN
+	GPIO_nLED_BLUE,                     // Indexed by LED_BLUE   (PE3)
+	GPIO_nLED_RED,                      // Indexed by LED_RED, LED_AMBER (PE2)
+	0,                                  // Indexed by LED_SAFETY (safety LED is on the F100 px4io)
+	GPIO_nLED_GREEN,                    // Indexed by LED_GREEN  (PE4)
 };
 
 #endif

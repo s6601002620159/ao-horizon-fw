@@ -54,7 +54,10 @@
 
 /* Clocking *************************************************************************/
 
-/* On-board crystal frequency is 24MHz (HSE) */
+/* AO-Horizon: 24 MHz CMOS oscillator U302 on PD0/OSC_IN, HSE in BYPASS mode.
+ * The clock is set up by stm32_board_clockconfig() in src/clockconfig.c
+ * (CONFIG_ARCH_BOARD_STM32_CUSTOM_CLOCKCONFIG); the values below still define
+ * the frequencies the drivers use. */
 
 #define STM32_BOARD_XTAL        24000000ul
 

@@ -32,6 +32,7 @@
 ############################################################################
 
 add_library(drivers_board
+	clockconfig.c
 	init.c
 	timer_config.cpp
 )

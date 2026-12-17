@@ -72,8 +72,11 @@
 #include <px4_arch/io_timer.h>
 #include <px4_platform_common/init.h>
 #include <px4_platform/gpio.h>
-#include <px4_platform/board_determine_hw_info.h>
 #include <px4_platform/board_dma_alloc.h>
+
+#if defined(FLASH_BASED_PARAMS)
+#  include <parameters/flashparams/flashfs.h>
+#endif
 
 /****************************************************************************
  * Pre-Processor Definitions
@@ -103,21 +106,11 @@ __END_DECLS
  ************************************************************************************/
 __EXPORT void board_peripheral_reset(int ms)
 {
-	/* set the peripheral rails off */
-
-	VDD_5V_PERIPH_EN(false);
-	board_control_spi_sensors_power(false, 0xffff);
-
-	/* wait for the peripheral rail to reach GND */
+	/* AO-Horizon has no switchable peripheral or sensor rails (5 V and 3.3 V
+	 * are always on), so there is nothing to cycle. Keep the delay so callers
+	 * see the same timing. */
 	usleep(ms * 1000);
 	syslog(LOG_DEBUG, "reset done, %d ms\n", ms);
-
-	/* re-enable power */
-
-	/* switch the peripheral rail back on */
-	board_control_spi_sensors_power(true, 0xffff);
-	VDD_5V_PERIPH_EN(true);
-
 }
 
 /************************************************************************************
@@ -205,26 +198,11 @@ __EXPORT int board_app_initialize(uintptr_t arg)
 {
 #if !defined(BOOTLOADER)
 
-	/* Power on Interfaces */
-	VDD_5V_PERIPH_EN(true);
-	VDD_5V_HIPOWER_EN(true);
-
 	/* Need hrt running before using the ADC */
 
 	px4_platform_init();
 
-
-	if (OK == board_determine_hw_info()) {
-		syslog(LOG_INFO, "[boot] Rev 0x%1x : Ver 0x%1x %s\n", board_get_hw_revision(), board_get_hw_version(),
-		       board_get_hw_type_name());
-
-	} else {
-		syslog(LOG_ERR, "[boot] Failed to read HW revision and version\n");
-	}
-
 	stm32_spiinitialize();
-
-	board_spi_reset(10, 0xffff);
 
 	/* configure the DMA allocator */
 
@@ -241,6 +219,7 @@ __EXPORT int board_app_initialize(uintptr_t arg)
 	/* initial LED state */
 	drv_led_start();
 	led_off(LED_RED);
+	led_off(LED_GREEN);
 	led_off(LED_BLUE);
 
 	if (board_hardfault_init(2, true) != 0) {
@@ -256,9 +235,31 @@ __EXPORT int board_app_initialize(uintptr_t arg)
 
 #  endif /* CONFIG_MMCSD */
 
+#  if defined(FLASH_BASED_PARAMS)
+	/* Sector 15 = the last 128K of the 2 MB flash (0x081E0000, bank 2). The PX4
+	 * bootloader owns sector 0 and the app sectors 1-14 (1792K from 0x08020000),
+	 * so this never overlaps code and is never erased by a firmware upload
+	 * (BOARD_FLASH_SECTORS = 14, APP_RESERVATION_SIZE = 128K in hw_config.h). */
+	static sector_descriptor_t params_sector_map[] = {
+		{15, 128 * 1024, 0x081E0000},
+		{0, 0, 0},
+	};
+
+	/* Initialize the flashfs layer to use heap allocated memory */
+	int result = parameter_flashfs_init(params_sector_map, NULL, 0);
+
+	if (result != OK) {
+		syslog(LOG_ERR, "[boot] FAILED to init params in FLASH %d\n", result);
+		led_on(LED_RED);
+	}
+
+#  endif /* FLASH_BASED_PARAMS */
+
 	/* Configure the HW based on the manifest */
 
 	px4_platform_configure();
-#endif
+
+#endif /* !BOOTLOADER */
+
 	return OK;
 }

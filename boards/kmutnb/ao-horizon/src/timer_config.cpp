@@ -33,40 +33,29 @@
 
 #include <px4_arch/io_timer_hw_description.h>
 
-/* Timer allocation
+/* Timer allocation (AO-Horizon Rev A, hardware DEC-050/DEC-051)
  *
- * TIM1_CH1  T FMU_CH1
- * TIM1_CH2  T FMU_CH2
- * TIM1_CH3  T FMU_CH3
- * TIM1_CH4  T FMU_CH4
+ * TIM5_CH1  PA0  FMU_CH1  AUX1  tilt servo
+ * TIM5_CH2  PA1  FMU_CH2  AUX2  tilt servo
+ * TIM5_CH3  PA2  FMU_CH3  AUX3  tilt servo
+ * TIM5_CH4  PA3  FMU_CH4  AUX4  tilt servo
  *
- * TIM4_CH3  T FMU_CH5
- * TIM4_CH4  T FMU_CH6
+ * TIM3_CH3  PB0  buzzer (GPS1 pin 9 through Q701) - driven by tone_alarm
+ * TIM8           HRT (no pin)
  *
- * TIM5_CH1  T FMU_CH7
- * TIM5_CH2  T FMU_CH8
- *
- * TIM17_CH1 T HEATER                 > PWM OUT or GPIO
- *
- * TIM3_CH3  T BUZZER_1              - Driven by other driver
+ * Servo PWM only, so no timer DMA (DShot was dropped with DEC-050).
+ * MAIN1-8 (motors and surfaces) are on the F100 px4io.
  */
 
 constexpr io_timers_t io_timers[MAX_IO_TIMERS] = {
-	initIOTimer(Timer::Timer1, DMA{DMA::Index1}),
-	initIOTimer(Timer::Timer4, DMA{DMA::Index1}),
 	initIOTimer(Timer::Timer5),
-	initIOTimer(Timer::Timer17),
 };
 
 constexpr timer_io_channels_t timer_io_channels[MAX_TIMER_IO_CHANNELS] = {
-	initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel1}, {GPIO::PortA, GPIO::Pin8}),
-	initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel2}, {GPIO::PortE, GPIO::Pin11}),
-	initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel3}, {GPIO::PortE, GPIO::Pin13}),
-	initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel4}, {GPIO::PortE, GPIO::Pin14}),
-	initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel3}, {GPIO::PortD, GPIO::Pin14}),
-	initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel4}, {GPIO::PortD, GPIO::Pin15}),
 	initIOTimerChannel(io_timers, {Timer::Timer5, Timer::Channel1}, {GPIO::PortA, GPIO::Pin0}),
 	initIOTimerChannel(io_timers, {Timer::Timer5, Timer::Channel2}, {GPIO::PortA, GPIO::Pin1}),
+	initIOTimerChannel(io_timers, {Timer::Timer5, Timer::Channel3}, {GPIO::PortA, GPIO::Pin2}),
+	initIOTimerChannel(io_timers, {Timer::Timer5, Timer::Channel4}, {GPIO::PortA, GPIO::Pin3}),
 };
 
 constexpr io_timers_channel_mapping_t io_timers_channel_mapping =

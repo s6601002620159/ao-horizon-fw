@@ -69,14 +69,15 @@
 
 //#define USE_VBUS_PULL_DOWN
 #define INTERFACE_USART                1
-#define INTERFACE_USART_CONFIG         "/dev/ttyS0,115200"
+#define INTERFACE_USART_CONFIG         "/dev/ttyS0,115200" /* only UART7 (TELEM1) is enabled in the bootloader, so ttyS0 = TELEM1 */
 #define BOOT_DELAY_ADDRESS             0x000001a0
-#define BOARD_TYPE                     56
+#define BOARD_TYPE                     9710 /* AO-Horizon Rev A; == board_id in firmware.prototype (not 56: stock fmu-v6c images must be refused) */
 #define _FLASH_KBYTES                  (*(uint32_t *)0x1FF1E880)
-#define BOARD_FLASH_SECTORS            (15)
+#define BOARD_FLASH_SECTORS            (14) /* app = sectors 1-14; sector 15 = FLASH_BASED_PARAMS */
+#define APP_RESERVATION_SIZE           (1 * 128 * 1024)
 #define BOARD_FLASH_SIZE               (_FLASH_KBYTES * 1024)
 
-#define OSC_FREQ                       16
+#define OSC_FREQ                       16 /* 16 MHz CMOS oscillator, HSE bypass (board.h) */
 
 #define BOARD_PIN_LED_ACTIVITY         GPIO_nLED_BLUE // BLUE
 #define BOARD_PIN_LED_BOOTLOADER       GPIO_nLED_RED // RED

@@ -1,7 +1,7 @@
 {
     "board_id": 10, 
     "magic": "PX4FWv2", 
-    "description": "Firmware for the PX4IOv2 board", 
+    "description": "px4io firmware for the AO-Horizon F100 (io-v2 pins, 24 MHz HSE in bypass mode)",
     "image": "", 
     "build_time": 0, 
     "summary": "PX4IOv2",

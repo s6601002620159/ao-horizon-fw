@@ -1,11 +1,19 @@
 #!/bin/sh
 #
-# board specific defaults
+# AeroOptix-Horizon Rev A board specific defaults
 #------------------------------------------------------------------------------
 
+# Power module PM02D = INA228 at 0x45 on I2C4 (team answer Q14). If the module
+# turns out to be the older INA226 type (0x41), set SENS_EN_INA228 0 and
+# SENS_EN_INA226 1.
+param set-default SENS_EN_INA228 1
+param set-default SENS_EN_INA226 0
+param set-default BAT1_SOURCE 0
 
-param set-default BAT1_V_DIV 18.1
-param set-default BAT2_V_DIV 18.1
+# FMU AUX1-4 (TIM5) drive the tilt servos: 50 Hz until the servo rate is decided
+# (hardware checklist P2-005, servo model still open).
+param set-default PWM_AUX_TIM0 50
 
-param set-default BAT1_A_PER_V 36.367515152
-param set-default BAT2_A_PER_V 36.367515152
+# TELEM1 = SiK radio (MAVLink on TELEM1 is the PX4 default, 57600)
+# TELEM2 = reserved for the companion computer; TELEM3 (UART8) = TF-Luna, off
+# until the rangefinder is fitted (then SENS_TFMINI_CFG = 103).

@@ -139,7 +139,12 @@ def h7_pad(pp):
     return LQFP100.index(alias.get(pp, pp)) + 1
 
 
+CHECKED_H7, CHECKED_F1 = set(), set()
+
+
 def check_h7(desc, pp, want):
+    if pp is not None:
+        CHECKED_H7.add(pp)
     if pp is None:
         ok(False, f'{desc}: could not resolve the pin')
         return
@@ -196,11 +201,14 @@ ok(re.search(r'GPIO_OTGFS_VBUS.*GPIO_FLOAT', bc) is not None, 'PA9 VBUS is a pla
 spi = open(os.path.join(FMU, 'src/spi.cpp')).read()
 bus_want = {'SPI1': ('IMU1_SPI1_CS', 'IMU1_INT1'), 'SPI4': ('IMU2_SPI4_CS', 'IMU2_INT1')}
 found_bus = set()
-for bm in re.finditer(r'initSPIBus\(SPI::Bus::(SPI\d)\s*,\s*\{(.*?)\}\s*\)', spi, re.S):
+# split at each initSPIBus( so a bus body can contain any number of '}' (CS{..}, DRDY{..})
+for chunk in re.split(r'(?=initSPIBus\()', spi)[1:]:
+    bm = re.match(r'initSPIBus\(SPI::Bus::(SPI\d)(.*)', chunk, re.S)
     bus = bm.group(1)
     found_bus.add(bus)
     for dm in re.finditer(r'SPI::CS\{GPIO::Port([A-K]),\s*GPIO::Pin(\d+)\}(?:,\s*SPI::DRDY\{GPIO::Port([A-K]),\s*GPIO::Pin(\d+)\})?', bm.group(2)):
         check_h7(f'{bus} chip select', f'P{dm.group(1)}{dm.group(2)}', bus_want.get(bus, ('?', '?'))[0])
+        ok(dm.group(3) is not None, f'{bus}: data-ready pin parsed from spi.cpp')
         if dm.group(3):
             check_h7(f'{bus} data ready', f'P{dm.group(3)}{dm.group(4)}', bus_want.get(bus, ('?', '?'))[1])
 ok(found_bus == {'SPI1', 'SPI4'}, f'spi.cpp buses {sorted(found_bus)} == [SPI1, SPI4]')
@@ -215,6 +223,7 @@ print('\n4. F100 (px4io-v2 pins) against U301')
 
 
 def check_f1(desc, pp, want):
+    CHECKED_F1.add(pp)
     num = LQFP48.index(pp) + 1
     got = pad_net('U301', num)
     ok(re.fullmatch(want, got or '') is not None, f'F100 {desc:28s} {pp:5s} U301.{num:<3} net {got}  (want {want})')
@@ -292,6 +301,60 @@ rcs = open(os.path.join(FMU, 'init/rc.board_sensors')).read()
 ok('bmp581 -I -b 2 -a 0x46' in rcs and 'icp201xx -I -b 2' in rcs and 'ist8310 -I -b 2 -a 0xc' in rcs,
    'rc.board_sensors starts the I2C2 sensors on bus 2 with the strapped addresses')
 ok('icm45686 -s -b 1' in rcs and 'icm45686 -s -b 4' in rcs, 'rc.board_sensors starts both ICM-45686 (SPI1, SPI4)')
+
+
+print('\n6. reverse sweep: every pin any board source names must have been checked above')
+
+
+def strip_comments(t):
+    t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
+    return re.sub(r'//[^\n]*', '', t)
+
+
+def sweep(root, resolve_macros, checked, chip, ref, table, known_extra):
+    found = {}
+    for dp, dn, fn in os.walk(root):
+        for f in fn:
+            if not f.endswith(('.h', '.c', '.cpp')):
+                continue
+            path = os.path.join(dp, f)
+            t = strip_comments(open(path).read())
+            for m in re.finditer(r'GPIO_PORT([A-K])\s*\|\s*GPIO_PIN(\d+)', t):
+                found.setdefault(f'P{m.group(1)}{m.group(2)}', set()).add(os.path.relpath(path, REPO))
+            for m in re.finditer(r'GPIO::Port([A-K]),\s*GPIO::Pin(\d+)', t):
+                found.setdefault(f'P{m.group(1)}{m.group(2)}', set()).add(os.path.relpath(path, REPO))
+            if resolve_macros:
+                for tok in set(re.findall(r'\bGPIO_[A-Z0-9_]+\b', t)):
+                    pp = port_pin(macros.get(tok, '')) if tok in macros else None
+                    if pp:
+                        found.setdefault(pp, set()).add(os.path.relpath(path, REPO) + ':' + tok)
+    for pp in sorted(found):
+        if pp in checked:
+            continue
+        num = table.index({'PC2': 'PC2_C', 'PC3': 'PC3_C'}.get(pp, pp)) + 1
+        net = pad_net(ref, num)
+        why = known_extra.get(pp)
+        ok(why is not None, f'{chip} {pp} ({ref}.{num} net {net}) used in {sorted(found[pp])[:3]} '
+                            + (f'-> reviewed: {why}' if why else '-> NOT covered by any check: review it'))
+
+
+sweep(FMU, True, CHECKED_H7, 'H743', 'U201', LQFP100, {})
+IO_REVIEWED = {  # stock io-v2 pins with no AO-Horizon function; nets checked 2026-12-18
+    'PC14': 'board-sense input, net floats -> not Pixhawk 2 (checked in section 4)',
+    'PC15': 'board-sense input, net floats -> not Pixhawk 2 (checked in section 4)',
+    'PC13': 'Spektrum power enable output, net goes nowhere',
+    'PB4': 'SBUS output enable, net goes nowhere',
+    'PB10': 'SBUS output, net goes nowhere',
+    'PA15': 'servo-fault input with pull-up, net goes nowhere, unused by px4iofirmware',
+    'PA12': 'PWM-RSSI input, 10k pull-down R308, nothing drives it (SW-5)',
+    'PA5': 'stock ADC_RSSI input = +VSERVO2 sense on this board (3:1 divider); px4io reports it as RC RSSI '
+           '(cosmetic, only for RC through IO); reading it as rail voltage needs a px4io change (P2-005)',
+}
+for pin, net in (('PC13', 'F1_PC13'), ('PB4', 'F1_PB4'), ('PB10', 'F1_PB10'), ('PA15', 'F1_PA15')):
+    ok(endpoints(net) == [('U301', str(LQFP48.index(pin) + 1), 'STM32F100C8T6B')], f'F100 {pin}: net {net} reaches only the MCU pin')
+ok(sorted(r for r, n, v in endpoints('F1_PA12')) == ['R308', 'U301'], 'F100 PA12: only R308 pull-down on the net')
+ok(any(r == 'R306' for r, n, v in endpoints('F1_ADC1_IN5')), 'F100 PA5: +VSERVO2 sense through R306')
+sweep(IO, False, CHECKED_F1, 'F100', 'U301', LQFP48, IO_REVIEWED)
 
 print(f'\n{passes} checks passed, {len(fails)} failed')
 if fails:

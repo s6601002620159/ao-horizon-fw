@@ -23,6 +23,7 @@ Each line says what I chose, why, and how to change it. ✅ = checked by a tool 
 | D16 | Safety switch / safety LED: stock px4io behaviour on GPS1 pins 6/7 | Pixhawk standard. ⚠️ Without a GPS module with a button, outputs stay safety-locked; that is good on the bench. Decide later (`COM_PREARM_MODE`, `CBRK_IO_SAFETY`). | params |
 | D17 | Removed from v6c: CAN/UAVCAN, IMU heater, ADC battery + `board_adc`, FRAM/MTD, DShot, BMI055/088, MS5611, ICM-42688P, manifest | Not on this board (DEC-107 etc.). | `default.px4board` |
 | D18 | No airframe set (`SYS_AUTOSTART` 0) | Bring-up only checks sensors and IO. The real Model G airframe for this board is a separate step (the gz airframe 4600 is SITL-only). | QGC Airframe |
+| D20 | px4io keeps the stock `ADC_RSSI` feature on PA5, which on this board is the +VSERVO2 rail sense | Only the RSSI field of RC coming through the IO is affected (RC is planned over ELRS MAVLink). Reading it as a rail voltage needs a px4io change (hardware P2-005). Reviewed in `check_pins.py` section 6. | px4iofirmware |
 | D19 | First flash: H743 bootloader over SWD (CN602), app over USB; F100 IO bootloader + px4io together over SWD on the test pads | One path that also tests the oscillators before writing anything (`swd.sh probe`). DFU via B902 is option B (not verified with this oscillator, P4-005). | `docs/BRINGUP_TH.md` |
 
 Open questions for the owner / hardware team:

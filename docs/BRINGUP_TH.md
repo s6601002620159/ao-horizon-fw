@@ -1,6 +1,6 @@
 # AO-Horizon Rev A: flash firmware ครั้งแรก (bring-up)
 
-สถานะ 2026-12-18: firmware ทั้ง 3 ตัว build ผ่าน, pin ทุกขาตรวจเทียบ netlist ของ Rev A ผ่าน (`tools/check_pins.py` 206/206)
+สถานะ 2026-12-18: firmware ทั้ง 3 ตัว build ผ่าน, pin ทุกขาตรวจเทียบ netlist ของ Rev A ผ่าน (`tools/check_pins.py` 224/224 รวมการไล่ย้อนว่าไม่มีขาไหนที่ firmware ใช้แล้วไม่ได้ตรวจ)
 **แต่ยังไม่เคยรันบนบอร์ดจริง** ทุกขั้นข้างล่างจึงมี "ต้องเห็นอะไร" กับ "ถ้าไม่เห็นทำอะไร" กำกับไว้
 
 แผนที่จุดต่อ: [`docs/board_map.png`](board_map.png) (ตำแหน่งดึงจากไฟล์ PCB จริง)
@@ -27,7 +27,7 @@
 
 - CN602 ใช้ pinout เดียวกับ **Pixhawk Debug Mini** (1 VREF, 2 TX, 3 RX, 4 SWDIO, 5 SWCLK, 6 GND) ดังนั้น
   Holybro "Pixhawk Debug Adapter" + STLINK-V3MINIE เสียบตรงได้ทั้ง SWD และ console ในสายเดียว
-- ⚠️ ST-LINK ที่ติดบน NUCLEO-H753ZI (STLINK-V3E) **ไม่ได้ออกแบบมาให้ flash ชิปนอกบอร์ด** (ST community, UM2407 ไม่มี connector SWD ออก) อย่าวางแผนพึ่งตัวนี้
+- ⚠️ ST-LINK ที่ติดบน NUCLEO-H753ZI (STLINK-V3E) จะใช้ flash ชิปนอกบอร์ดได้หรือไม่: ข้อมูลใน ST community ขัดกันเอง และผมยังไม่ได้ตรวจกับ UM2407 → **วางแผนใช้ ST-LINK แยกตัวไว้ก่อน** (ถ้ามีแค่ Nucleo บอกผม ผมจะไล่ UM2407 หัวข้อ "Using an external debug tool" ให้)
 - Software บนเครื่องนี้: `openocd 0.12`, `stlink-tools` มีแล้ว, udev rule ของ ST-LINK มีแล้ว, ModemManager ปิดอยู่
   ยังไม่มี `dfu-util` (ใช้เฉพาะทาง B: `sudo apt install dfu-util` ใน terminal จริง)
 

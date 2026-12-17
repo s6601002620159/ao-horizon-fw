@@ -57,16 +57,20 @@ write_memory $RCC_CR 32 [expr {\$cr | 0x40000}]
 write_memory $RCC_CR 32 [expr {\$cr | 0x50000}]
 sleep 20
 set cr2 [read_memory $RCC_CR 32 1]
+set hse_bad [expr {(\$cr2 & 0x20000) == 0}]
 if {\$cr2 & 0x20000} { echo [format {== HSE bypass: READY (RCC_CR 0x%08x) -> oscillator runs, firmware clock setup will work} \$cr2] } else { echo [format {!! HSE bypass: NOT READY (RCC_CR 0x%08x) -> no clock on OSC_IN: check the oscillator, its 3V3 supply and enable pin before flashing} \$cr2] }
 reset halt
 set cr [read_memory $RCC_CR 32 1]
 write_memory $RCC_CR 32 [expr {\$cr | 0x10000}]
 sleep 20
 set cr3 [read_memory $RCC_CR 32 1]
-if {\$cr3 & 0x20000} { echo {   (info) HSE crystal mode also READY: the ST ROM bootloader would see the HSE} } else { echo {   (info) HSE crystal mode NOT ready: the ST ROM bootloader would run without the HSE} }
+if {\$cr3 & 0x20000} { echo {   (info only, not a pass/fail) HSE also starts in crystal mode: a hint for the ROM-DFU option, not a proof} } else { echo {   (info only, not a pass/fail) HSE does not start in crystal mode: the ROM-DFU option may have to run without it} }
 reset halt
 set f [read_memory $FSIZE 16 1]
 echo [format {   flash size register: %d KB} \$f]
+reset run
+echo {   (target reset and left running)}
+if {\$hse_bad} { shutdown error }
 "
     ;;
   clock)

@@ -1,0 +1,681 @@
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+index b4e107799f..a14c7e9e77 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+@@ -73,6 +73,10 @@ px4_add_romfs_files(
+ 	3011_jsbsim_hexarotor_x
+ 
+ 	4001_gz_x500
++	4502_gz_y4_2kg_cg65
++	4501_gz_y4_2kg_cg175
++	4500_gz_y4_2kg
++	4600_gz_modelg_v66
+ 	4002_gz_x500_depth
+ 	4003_gz_rc_cessna
+ 	4004_gz_standard_vtol
+diff --git a/ROMFS/px4fmu_common/init.d/rc.vtol_apps b/ROMFS/px4fmu_common/init.d/rc.vtol_apps
+index c28adef56a..bbdcb6a436 100644
+--- a/ROMFS/px4fmu_common/init.d/rc.vtol_apps
++++ b/ROMFS/px4fmu_common/init.d/rc.vtol_apps
+@@ -34,3 +34,9 @@ fw_autotune_attitude_control start vtol
+ # Multicopter for now until we have something for VTOL
+ #
+ land_detector start vtol
++
++# lqi_control (thesis S7, tiltrotor_v2_px4/lqi): only when enabled at boot; it refuses to start on a bad gain file
++if param greater -s LQI_EN 0
++then
++	lqi_control start
++fi
+diff --git a/boards/px4/sitl/default.px4board b/boards/px4/sitl/default.px4board
+index f85c03e23a..dd9b465091 100644
+--- a/boards/px4/sitl/default.px4board
++++ b/boards/px4/sitl/default.px4board
+@@ -30,6 +30,7 @@ CONFIG_MODULES_LANDING_TARGET_ESTIMATOR=y
+ CONFIG_MODULES_LOAD_MON=y
+ CONFIG_MODULES_LOCAL_POSITION_ESTIMATOR=y
+ CONFIG_MODULES_LOGGER=y
++CONFIG_MODULES_LQI_CONTROL=y
+ CONFIG_MODULES_MAG_BIAS_ESTIMATOR=y
+ CONFIG_MODULES_MANUAL_CONTROL=y
+ CONFIG_MODULES_MAVLINK=y
+diff --git a/msg/CMakeLists.txt b/msg/CMakeLists.txt
+index 4d5a19cfa0..85c810d3f0 100644
+--- a/msg/CMakeLists.txt
++++ b/msg/CMakeLists.txt
+@@ -125,6 +125,10 @@ set(msg_files
+ 	LaunchDetectionStatus.msg
+ 	LedControl.msg
+ 	LoggerStatus.msg
++	LqiInput.msg
++	LqiStatus.msg
++	LqiTrackInput.msg
++	LqiTrackStatus.msg
+ 	LogMessage.msg
+ 	MagnetometerBiasEstimate.msg
+ 	MagWorkerData.msg
+@@ -231,6 +235,7 @@ set(msg_files
+ 	VehicleRoi.msg
+ 	VehicleThrustSetpoint.msg
+ 	VehicleTorqueSetpoint.msg
++	VtolBlendStatus.msg
+ 	VelocityLimits.msg
+ 	WheelEncoders.msg
+ 	Wind.msg
+diff --git a/msg/VehicleThrustSetpoint.msg b/msg/VehicleThrustSetpoint.msg
+index 444ee50032..187c6f8872 100644
+--- a/msg/VehicleThrustSetpoint.msg
++++ b/msg/VehicleThrustSetpoint.msg
+@@ -6,3 +6,4 @@ float32[3] xyz          # thrust setpoint along X, Y, Z body axis [-1, 1]
+ 
+ # TOPICS vehicle_thrust_setpoint
+ # TOPICS vehicle_thrust_setpoint_virtual_fw vehicle_thrust_setpoint_virtual_mc
++# TOPICS vehicle_thrust_setpoint_shadow_fw vehicle_thrust_setpoint_shadow_mc
+diff --git a/msg/VehicleTorqueSetpoint.msg b/msg/VehicleTorqueSetpoint.msg
+index c20519b16e..15f9042b53 100644
+--- a/msg/VehicleTorqueSetpoint.msg
++++ b/msg/VehicleTorqueSetpoint.msg
+@@ -6,3 +6,4 @@ float32[3] xyz          # torque setpoint about X, Y, Z body axis (normalized)
+ 
+ # TOPICS vehicle_torque_setpoint
+ # TOPICS vehicle_torque_setpoint_virtual_fw vehicle_torque_setpoint_virtual_mc
++# TOPICS vehicle_torque_setpoint_shadow_fw vehicle_torque_setpoint_shadow_mc
+diff --git a/src/lib/rate_control/rate_control.hpp b/src/lib/rate_control/rate_control.hpp
+index 0ee8bd1516..7b5c5813b5 100644
+--- a/src/lib/rate_control/rate_control.hpp
++++ b/src/lib/rate_control/rate_control.hpp
+@@ -114,6 +114,18 @@ public:
+ 		}
+ 	}
+ 
++	/**
++	 * Add to the integral term, clamped to the integrator limit (lqi_control mux, thesis S7: while lqi_control owns the
++	 * loop the shadow integrator tracks it, I += u_applied - u_own, so a handback starts from the applied output)
++	 * @param delta per-axis increment in the integrator's units
++	 */
++	void addIntegral(const matrix::Vector3f &delta)
++	{
++		for (int i = 0; i < 3; i++) {
++			_rate_int(i) = math::constrain(_rate_int(i) + delta(i), -_lim_int(i), _lim_int(i));
++		}
++	}
++
+ 	/**
+ 	 * Get status message of controller for logging/debugging
+ 	 * @param rate_ctrl_status status message to fill with internal states
+diff --git a/src/lib/tecs/TECS.cpp b/src/lib/tecs/TECS.cpp
+index 6a09b87759..cb156192ca 100644
+--- a/src/lib/tecs/TECS.cpp
++++ b/src/lib/tecs/TECS.cpp
+@@ -656,6 +656,14 @@ void TECSControl::resetIntegrals()
+ 	_throttle_integ_state = 0.0f;
+ }
+ 
++void TECSControl::trackSetpoints(float pitch, float throttle, float a, const Param &param)
++{
++	const float p = math::constrain(pitch, param.pitch_min, param.pitch_max);
++	const float t = math::constrain(throttle, param.throttle_min, param.throttle_max);
++	_pitch_integ_state = _pitch_integ_state + a * (p - _pitch_setpoint);
++	_throttle_integ_state = _throttle_integ_state + a * (t - _throttle_setpoint);
++}
++
+ void TECS::initControlParams(float target_climbrate, float target_sinkrate, float eas_to_tas, float pitch_limit_max,
+ 			     float pitch_limit_min, float throttle_min, float throttle_setpoint_max, float throttle_trim)
+ {
+diff --git a/src/lib/tecs/TECS.hpp b/src/lib/tecs/TECS.hpp
+index a45faeb2e3..e397d422e9 100644
+--- a/src/lib/tecs/TECS.hpp
++++ b/src/lib/tecs/TECS.hpp
+@@ -307,6 +307,13 @@ public:
+ 	 *
+ 	 */
+ 	void resetIntegrals();
++	/**
++	 * @brief thesis S7 bumpless hand-back (gates.toml 10bw): while an external controller (lqi_control) flies, shift the
++	 * integrators toward the flown pitch and throttle (clamped to the limits of the last update) with gain a in [0, 1].
++	 */
++	void trackSetpoints(float pitch, float throttle, float a, const Param &param);
++	float getPitchIntegState() const {return _pitch_integ_state;};
++	float getThrottleIntegState() const {return _throttle_integ_state;};
+ 	/**
+ 	 * @brief Get the percent of the undersped.
+ 	 *
+@@ -595,6 +602,17 @@ public:
+ 		_control.resetIntegrals();
+ 	}
+ 
++	/**
++	 * @brief thesis S7 bumpless hand-back (gates.toml 10bw): see TECSControl::trackSetpoints.
++	 * @param pitch the flown pitch minus the pitch setpoint offset [rad]; @param throttle the applied throttle [0, 1]
++	 */
++	void trackSetpoints(float pitch, float throttle, float a)
++	{
++		_control.trackSetpoints(pitch, throttle, a, _control_param);
++	}
++	float get_pitch_integ_state() const {return _control.getPitchIntegState();}
++	float get_throttle_integ_state() const {return _control.getThrottleIntegState();}
++
+ 	void set_detect_underspeed_enabled(bool enabled) { _control_flag.detect_underspeed_enabled = enabled; };
+ 
+ 	// setters for parameters
+diff --git a/src/lib/weather_vane/WeatherVane.cpp b/src/lib/weather_vane/WeatherVane.cpp
+index 384d55d874..14951afe9b 100644
+--- a/src/lib/weather_vane/WeatherVane.cpp
++++ b/src/lib/weather_vane/WeatherVane.cpp
+@@ -38,6 +38,7 @@
+  */
+ 
+ #include "WeatherVane.hpp"
++#include <drivers/drv_hrt.h>
+ #include <mathlib/mathlib.h>
+ 
+ 
+@@ -69,6 +70,17 @@ float WeatherVane::getWeathervaneYawrate()
+ 	_vehicle_attitude_setpoint_sub.copy(&vehicle_attitude_setpoint);
+ 	matrix::Vector3f body_z_sp(matrix::Quatf(vehicle_attitude_setpoint.q_d).dcm_z()); // attitude setpoint body z axis
+ 
++	// thesis S7: lqi_control law output applied (lqi_status.track, gates.toml 10bw) -> the measured attitude body z (fresh status)
++	lqi_status_s lqi_status;
++
++	if (_lqi_status_sub.copy(&lqi_status) && lqi_status.track && hrt_elapsed_time(&lqi_status.timestamp) < 20000 /* us */) {
++		vehicle_attitude_s vehicle_attitude;
++
++		if (_vehicle_attitude_sub.copy(&vehicle_attitude)) {
++			body_z_sp = matrix::Quatf(vehicle_attitude.q).dcm_z();
++		}
++	}
++
+ 	// rotate desired body z axis into new frame which is rotated in z by the current
+ 	// heading of the vehicle. we refer to this as the heading frame.
+ 	vehicle_local_position_s vehicle_local_position{};
+diff --git a/src/lib/weather_vane/WeatherVane.hpp b/src/lib/weather_vane/WeatherVane.hpp
+index e5b76b12dd..abbc331ca1 100644
+--- a/src/lib/weather_vane/WeatherVane.hpp
++++ b/src/lib/weather_vane/WeatherVane.hpp
+@@ -46,6 +46,8 @@
+ #include <matrix/matrix/math.hpp>
+ #include <uORB/Subscription.hpp>
+ #include <uORB/topics/vehicle_attitude_setpoint.h>
++#include <uORB/topics/vehicle_attitude.h>
++#include <uORB/topics/lqi_status.h>
+ #include <uORB/topics/vehicle_local_position.h>
+ #include <uORB/topics/vehicle_control_mode.h>
+ #include <uORB/topics/vehicle_status.h>
+@@ -67,6 +69,10 @@ public:
+ 
+ private:
+ 	uORB::Subscription _vehicle_attitude_setpoint_sub{ORB_ID(vehicle_attitude_setpoint)};
++	// thesis S7 (CONTRACT v1.10 section 6): while lqi_control owns the loop the desired body z is the MEASURED attitude's
++	// (the stock attitude setpoint is then an unapplied shadow output and winds up); the PID arm is unchanged
++	uORB::Subscription _vehicle_attitude_sub{ORB_ID(vehicle_attitude)};
++	uORB::Subscription _lqi_status_sub{ORB_ID(lqi_status)};
+ 	uORB::Subscription _vehicle_local_position_sub{ORB_ID(vehicle_local_position)};
+ 	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
+ 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+diff --git a/src/modules/fw_pos_control/FixedwingPositionControl.cpp b/src/modules/fw_pos_control/FixedwingPositionControl.cpp
+index e939a56f54..093061f227 100644
+--- a/src/modules/fw_pos_control/FixedwingPositionControl.cpp
++++ b/src/modules/fw_pos_control/FixedwingPositionControl.cpp
+@@ -2894,6 +2894,32 @@ FixedwingPositionControl::tecs_update_pitch_throttle(const float control_interva
+ 		     -_local_pos.vz,
+ 		     hgt_rate_sp);
+ 
++	// thesis S7 bumpless hand-back (gates.toml 10bw): while lqi_control's law output is applied, TECS tracks the flown
++	// pitch and the applied FW throttle (first order, gain a = min(dt * trk_rate, 1)), so that a hand-back starts from
++	// setpoints consistent with the flight instead of a shadow that integrated errors it could not act on
++	if (_vehicle_status.is_vtol) {
++		lqi_status_s lqi;
++
++		if (_lqi_status_sub.copy(&lqi) && lqi.track && hrt_elapsed_time(&lqi.timestamp) < 20_ms) {
++			const float a = math::min(control_interval * lqi.trk_rate, 1.f);
++			lqi_track_status_s trk{};
++			trk.source = lqi_track_status_s::SOURCE_FW_POS;
++			trk.lqi_timestamp_sample = lqi.timestamp_sample;
++			trk.dt = control_interval;
++			trk.gain = a;
++			trk.collective = lqi.u[3];
++			trk.target[0] = _pitch - radians(_param_fw_psp_off.get());
++			trk.target[1] = lqi.u[3];
++			trk.integ_before[0] = _tecs.get_pitch_integ_state();
++			trk.integ_before[1] = _tecs.get_throttle_integ_state();
++			_tecs.trackSetpoints(_pitch - radians(_param_fw_psp_off.get()), lqi.u[3], a);
++			trk.integ_after[0] = _tecs.get_pitch_integ_state();
++			trk.integ_after[1] = _tecs.get_throttle_integ_state();
++			trk.timestamp = hrt_absolute_time();
++			_lqi_track_status_pub.publish(trk);
++		}
++	}
++
+ 	tecs_status_publish(alt_sp, airspeed_sp, airspeed_rate_estimate, throttle_trim_compensated);
+ 
+ 	if (_tecs_is_running && !_vehicle_status.in_transition_mode
+diff --git a/src/modules/fw_pos_control/FixedwingPositionControl.hpp b/src/modules/fw_pos_control/FixedwingPositionControl.hpp
+index e56263c5e3..756c3e028d 100644
+--- a/src/modules/fw_pos_control/FixedwingPositionControl.hpp
++++ b/src/modules/fw_pos_control/FixedwingPositionControl.hpp
+@@ -83,6 +83,8 @@
+ #include <uORB/topics/position_controller_status.h>
+ #include <uORB/topics/position_setpoint_triplet.h>
+ #include <uORB/topics/tecs_status.h>
++#include <uORB/topics/lqi_status.h>
++#include <uORB/topics/lqi_track_status.h>
+ #include <uORB/topics/trajectory_setpoint.h>
+ #include <uORB/topics/vehicle_air_data.h>
+ #include <uORB/topics/vehicle_angular_velocity.h>
+@@ -216,6 +218,7 @@ private:
+ 	uORB::Subscription _vehicle_command_sub{ORB_ID(vehicle_command)};
+ 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
+ 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
++	uORB::Subscription _lqi_status_sub{ORB_ID(lqi_status)};		///< thesis S7 hand-back tracking input (gates.toml 10bw)
+ 
+ 	uORB::Publication<vehicle_attitude_setpoint_s> _attitude_sp_pub;
+ 	uORB::Publication<vehicle_local_position_setpoint_s> _local_pos_sp_pub{ORB_ID(vehicle_local_position_setpoint)};
+@@ -223,6 +226,7 @@ private:
+ 	uORB::Publication<position_controller_status_s>	_pos_ctrl_status_pub{ORB_ID(position_controller_status)};
+ 	uORB::Publication<position_controller_landing_status_s>	_pos_ctrl_landing_status_pub{ORB_ID(position_controller_landing_status)};
+ 	uORB::Publication<tecs_status_s> _tecs_status_pub{ORB_ID(tecs_status)};
++	uORB::Publication<lqi_track_status_s> _lqi_track_status_pub{ORB_ID(lqi_track_status)};
+ 	uORB::Publication<launch_detection_status_s> _launch_detection_status_pub{ORB_ID(launch_detection_status)};
+ 	uORB::PublicationMulti<orbit_status_s> _orbit_status_pub{ORB_ID(orbit_status)};
+ 	uORB::Publication<landing_gear_s> _landing_gear_pub {ORB_ID(landing_gear)};
+diff --git a/src/modules/fw_rate_control/FixedwingRateControl.cpp b/src/modules/fw_rate_control/FixedwingRateControl.cpp
+index 32ac785cda..2281500982 100644
+--- a/src/modules/fw_rate_control/FixedwingRateControl.cpp
++++ b/src/modules/fw_rate_control/FixedwingRateControl.cpp
+@@ -276,6 +276,33 @@ void FixedwingRateControl::Run()
+ 
+ 			const float airspeed = get_airspeed_and_update_scaling();
+ 
++			// lqi_control mux: track the applied FW torque of the previous run while lqi_control owned it (before the
++			// resets below, as the harness tracks after its own step)
++			// the mux source (newest lqi_status) and the tracking input of the previous run's gyro sample (gates.toml 10cb:
++			// lqi_track_input is queued because this work item and lqi_control run in either order within a step)
++			_lqi_status_sub.update(&_lqi_status);
++			lqi_track_input_s lqi_trk{};
++			bool lqi_trk_found = _lqi_own_prev_sample != 0 && _lqi_trk_last.timestamp_sample == _lqi_own_prev_sample;
++
++			if (lqi_trk_found) { lqi_trk = _lqi_trk_last; }
++
++			lqi_track_input_s lqi_msg;
++
++			while (_lqi_track_input_sub.update(&lqi_msg)) {
++				_lqi_trk_last = lqi_msg;
++
++				if (_lqi_own_prev_sample != 0 && lqi_msg.timestamp_sample == _lqi_own_prev_sample) { lqi_trk = lqi_msg; lqi_trk_found = true; }
++			}
++
++			// gates.toml 10bw (design VC3): only while the law output is applied (lqi_status.track), first order with
++			// gain a = min(dt * trk_rate, 1); explicit reciprocal (the harness mirror pid_fw.FwRateControl.track_lqi)
++			if (_vehicle_status.is_vtol && lqi_trk_found && lqi_trk.track) {
++				const float a = math::min(_lqi_dt_prev * lqi_trk.trk_rate, 1.f);
++				const float inv_s2 = 1.f / math::max(_lqi_scaling_sq_prev, 1e-3f);
++				_rate_control.addIntegral(((matrix::Vector3f(lqi_trk.u[4], lqi_trk.u[5], lqi_trk.u[6]) - _lqi_torque_own_prev)
++							   * inv_s2) * a);
++			}
++
+ 			/* reset integrals where needed */
+ 			if (_rates_sp.reset_integral) {
+ 				_rate_control.resetIntegral();
+@@ -431,11 +458,26 @@ void FixedwingRateControl::Run()
+ 			{
+ 				_vehicle_thrust_setpoint.timestamp = hrt_absolute_time();
+ 				_vehicle_thrust_setpoint.timestamp_sample = angular_velocity.timestamp_sample;
+-				_vehicle_thrust_setpoint_pub.publish(_vehicle_thrust_setpoint);
+-
+ 				_vehicle_torque_setpoint.timestamp = hrt_absolute_time();
+ 				_vehicle_torque_setpoint.timestamp_sample = angular_velocity.timestamp_sample;
+-				_vehicle_torque_setpoint_pub.publish(_vehicle_torque_setpoint);
++
++				// lqi_control mux: shadow every run, virtual only while lqi_control does not own the loop
++				const bool lqi_owns = _vehicle_status.is_vtol && _lqi_status.owns_loop
++						      && angular_velocity.timestamp_sample <= _lqi_status.timestamp_sample + 8_ms;
++
++				if (_vehicle_status.is_vtol) {
++					_vehicle_thrust_setpoint_shadow_pub.publish(_vehicle_thrust_setpoint);
++					_vehicle_torque_setpoint_shadow_pub.publish(_vehicle_torque_setpoint);
++					_lqi_torque_own_prev = matrix::Vector3f(_vehicle_torque_setpoint.xyz);
++					_lqi_scaling_sq_prev = _airspeed_scaling * _airspeed_scaling;
++					_lqi_own_prev_sample = angular_velocity.timestamp_sample;
++					_lqi_dt_prev = dt;
++				}
++
++				if (!lqi_owns) {
++					_vehicle_thrust_setpoint_pub.publish(_vehicle_thrust_setpoint);
++					_vehicle_torque_setpoint_pub.publish(_vehicle_torque_setpoint);
++				}
+ 			}
+ 		}
+ 
+diff --git a/src/modules/fw_rate_control/FixedwingRateControl.hpp b/src/modules/fw_rate_control/FixedwingRateControl.hpp
+index ec3b7e1c9e..d898e930cf 100644
+--- a/src/modules/fw_rate_control/FixedwingRateControl.hpp
++++ b/src/modules/fw_rate_control/FixedwingRateControl.hpp
+@@ -68,6 +68,8 @@
+ #include <uORB/topics/vehicle_status.h>
+ #include <uORB/topics/vehicle_thrust_setpoint.h>
+ #include <uORB/topics/vehicle_torque_setpoint.h>
++#include <uORB/topics/lqi_status.h>
++#include <uORB/topics/lqi_track_input.h>
+ 
+ using matrix::Eulerf;
+ using matrix::Quatf;
+@@ -118,6 +120,20 @@ private:
+ 	uORB::PublicationMulti<rate_ctrl_status_s>	_rate_ctrl_status_pub{ORB_ID(rate_ctrl_status)};
+ 	uORB::Publication<vehicle_torque_setpoint_s>	_vehicle_torque_setpoint_pub;
+ 	uORB::Publication<vehicle_thrust_setpoint_s>	_vehicle_thrust_setpoint_pub;
++
++	// lqi_control mux (thesis S7, CONTRACT v1.12 section 9): shadow topics every run (VTOL), virtual topics only while
++	// lqi_control does not own the loop; while it owns, the rate integrator tracks the applied FW torque
++	// (I += (u_lqi - u_own) / airspeed_scaling^2 of the previous run, the harness mux)
++	uORB::Subscription _lqi_status_sub{ORB_ID(lqi_status)};
++	uORB::Subscription _lqi_track_input_sub{ORB_ID(lqi_track_input)};   // queued (gates.toml 10cb)
++	lqi_track_input_s _lqi_trk_last{};
++	uORB::Publication<vehicle_torque_setpoint_s>	_vehicle_torque_setpoint_shadow_pub{ORB_ID(vehicle_torque_setpoint_shadow_fw)};
++	uORB::Publication<vehicle_thrust_setpoint_s>	_vehicle_thrust_setpoint_shadow_pub{ORB_ID(vehicle_thrust_setpoint_shadow_fw)};
++	lqi_status_s _lqi_status{};
++	matrix::Vector3f _lqi_torque_own_prev{};
++	float _lqi_scaling_sq_prev{1.f};
++	hrt_abstime _lqi_own_prev_sample{0};
++	float _lqi_dt_prev{0.f};                         // dt of that run (tracking gain, gates.toml 10bw)
+ 	uORB::Publication<normalized_unsigned_setpoint_s> _flaps_setpoint_pub{ORB_ID(flaps_setpoint)};
+ 	uORB::Publication<normalized_unsigned_setpoint_s> _spoilers_setpoint_pub{ORB_ID(spoilers_setpoint)};
+ 
+diff --git a/src/modules/logger/logged_topics.cpp b/src/modules/logger/logged_topics.cpp
+index ac146f5975..b06928b4f9 100644
+--- a/src/modules/logger/logged_topics.cpp
++++ b/src/modules/logger/logged_topics.cpp
+@@ -52,6 +52,10 @@ void LoggedTopics::add_default_topics()
+ 	add_topic("airspeed", 1000);
+ 	add_optional_topic("airspeed_validated", 200);
+ 	add_optional_topic("autotune_attitude_control_status", 100);
++	add_optional_topic("lqi_input");               // thesis S7: lqi_control in-flight check (every run)
++	add_optional_topic("lqi_status");
++	add_optional_topic("vtol_blend_status");
++	add_optional_topic("lqi_track_status");       // thesis S7 hand-back tracking (gates.toml 10bw (4))
+ 	add_optional_topic("camera_capture");
+ 	add_optional_topic("camera_trigger");
+ 	add_topic("cellular_status", 200);
+diff --git a/src/modules/mc_pos_control/MulticopterPositionControl.cpp b/src/modules/mc_pos_control/MulticopterPositionControl.cpp
+index ff2a9223bb..c856eb6975 100644
+--- a/src/modules/mc_pos_control/MulticopterPositionControl.cpp
++++ b/src/modules/mc_pos_control/MulticopterPositionControl.cpp
+@@ -44,7 +44,8 @@ using namespace matrix;
+ MulticopterPositionControl::MulticopterPositionControl(bool vtol) :
+ 	ModuleParams(nullptr),
+ 	ScheduledWorkItem(MODULE_NAME, px4::wq_configurations::nav_and_controllers),
+-	_vehicle_attitude_setpoint_pub(vtol ? ORB_ID(mc_virtual_attitude_setpoint) : ORB_ID(vehicle_attitude_setpoint))
++	_vehicle_attitude_setpoint_pub(vtol ? ORB_ID(mc_virtual_attitude_setpoint) : ORB_ID(vehicle_attitude_setpoint)),
++	_vtol(vtol)
+ {
+ 	_sample_interval_s.update(0.01f); // 100 Hz default
+ 	parameters_update(true);
+@@ -594,6 +595,36 @@ void MulticopterPositionControl::Run()
+ 				}
+ 			}
+ 
++			// thesis S7 bumpless hand-back (gates.toml 10bw): while lqi_control's law output is applied, the velocity
++			// integrator tracks the applied thrust vector (measured body z x applied collective), first order with gain
++			// a = min(dt * trk_rate, 1), so that a hand-back (FT1 in L3, a release) starts from a consistent collective
++			if (_vtol) {
++				lqi_status_s lqi;
++				vehicle_attitude_s att;
++
++				if (_lqi_status_sub.copy(&lqi) && lqi.track && hrt_elapsed_time(&lqi.timestamp) < 20_ms
++				    && _vehicle_attitude_sub.copy(&att)) {
++					const float a = math::min(dt * lqi.trk_rate, 1.f);
++					lqi_track_status_s trk{};
++					trk.source = lqi_track_status_s::SOURCE_MC_POS;
++					trk.lqi_timestamp_sample = lqi.timestamp_sample;
++					trk.dt = dt;
++					trk.gain = a;
++					trk.collective = lqi.u[3];
++					_control.getVelocityIntegral().copyTo(trk.integ_before);
++
++					if (_control.trackThrust(Quatf(att.q).dcm_z(), lqi.u[3], a)) {
++						_control.getVelocityIntegral().copyTo(trk.integ_after);
++						const Vector3f &acc_sp = _control.getAccelerationSetpoint();
++						trk.target[0] = acc_sp(0);    // the setpoint the target was compared with (the target itself is
++						trk.target[1] = acc_sp(1);    // integ_after - integ_before over gain + acc_sp)
++						trk.target[2] = acc_sp(2);
++						trk.timestamp = hrt_absolute_time();
++						_lqi_track_status_pub.publish(trk);
++					}
++				}
++			}
++
+ 			// Publish internal position control setpoints
+ 			// on top of the input/feed-forward setpoints these containt the PID corrections
+ 			// This message is used by other modules (such as Landdetector) to determine vehicle intention.
+diff --git a/src/modules/mc_pos_control/MulticopterPositionControl.hpp b/src/modules/mc_pos_control/MulticopterPositionControl.hpp
+index 5ae11224cf..421a7a626c 100644
+--- a/src/modules/mc_pos_control/MulticopterPositionControl.hpp
++++ b/src/modules/mc_pos_control/MulticopterPositionControl.hpp
+@@ -67,6 +67,9 @@
+ #include <uORB/topics/vehicle_land_detected.h>
+ #include <uORB/topics/vehicle_local_position.h>
+ #include <uORB/topics/vehicle_local_position_setpoint.h>
++#include <uORB/topics/vehicle_attitude.h>
++#include <uORB/topics/lqi_status.h>
++#include <uORB/topics/lqi_track_status.h>
+ 
+ using namespace time_literals;
+ 
+@@ -108,6 +111,10 @@ private:
+ 	uORB::Subscription _vehicle_constraints_sub{ORB_ID(vehicle_constraints)};
+ 	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
+ 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
++	uORB::Subscription _lqi_status_sub{ORB_ID(lqi_status)};		/**< thesis S7 hand-back tracking (gates.toml 10bw) */
++	uORB::Subscription _vehicle_attitude_sub{ORB_ID(vehicle_attitude)};
++	uORB::Publication<lqi_track_status_s> _lqi_track_status_pub{ORB_ID(lqi_track_status)};
++	const bool _vtol;
+ 
+ 	hrt_abstime _time_stamp_last_loop{0};		/**< time stamp of last loop iteration */
+ 	hrt_abstime _time_position_control_enabled{0};
+diff --git a/src/modules/mc_pos_control/PositionControl/PositionControl.cpp b/src/modules/mc_pos_control/PositionControl/PositionControl.cpp
+index 72ae5a4a31..91e799e1c6 100644
+--- a/src/modules/mc_pos_control/PositionControl/PositionControl.cpp
++++ b/src/modules/mc_pos_control/PositionControl/PositionControl.cpp
+@@ -221,6 +221,26 @@ void PositionControl::_accelerationControl()
+ 	_thr_sp = body_z * collective_thrust;
+ }
+ 
++bool PositionControl::trackThrust(const Vector3f &body_z_meas, const float collective, const float a)
++{
++	// explicit reciprocals (no division left to -freciprocal-math): the harness mirror pid_mc.PositionControl.track_thrust
++	Vector3f body_z = body_z_meas.normalized();
++
++	if (!(body_z(2) >= 0.1f)) {
++		return false;
++	}
++
++	ControlMath::limitTilt(body_z, Vector3f(0, 0, 1), _lim_tilt);
++	const float inv_bz2 = 1.f / body_z(2);
++	const float inv_ht = 1.f / _hover_thrust;
++	const float thrust_ned_z = -collective * body_z(2);
++	const float acc_z = (thrust_ned_z + _hover_thrust) * CONSTANTS_ONE_G * inv_ht;
++	const float zs = _decouple_horizontal_and_vertical_acceleration ? CONSTANTS_ONE_G : CONSTANTS_ONE_G - acc_z;
++	const Vector3f acc_target(-zs * body_z(0) * inv_bz2, -zs * body_z(1) * inv_bz2, acc_z);
++	_vel_int = _vel_int + (acc_target - _acc_sp) * a;
++	return true;
++}
++
+ bool PositionControl::_inputValid()
+ {
+ 	bool valid = true;
+diff --git a/src/modules/mc_pos_control/PositionControl/PositionControl.hpp b/src/modules/mc_pos_control/PositionControl/PositionControl.hpp
+index fb467f7419..36b9e14b69 100644
+--- a/src/modules/mc_pos_control/PositionControl/PositionControl.hpp
++++ b/src/modules/mc_pos_control/PositionControl/PositionControl.hpp
+@@ -162,6 +162,16 @@ public:
+ 	 * @see _vel_int
+ 	 */
+ 	void resetIntegral() { _vel_int.setZero(); }
++
++	/**
++	 * thesis S7 bumpless hand-back (gates.toml 10bw): while an external controller (lqi_control) flies, move the
++	 * velocity integrator (gain a in [0, 1]) toward the acceleration that _accelerationControl() would map to the
++	 * applied thrust vector = the measured body z axis x the applied collective. Call after update().
++	 * @return true if applied (false for a body z more than ~84 deg from vertical)
++	 */
++	bool trackThrust(const matrix::Vector3f &body_z_meas, const float collective, const float a);
++	const matrix::Vector3f &getVelocityIntegral() const { return _vel_int; }
++	const matrix::Vector3f &getAccelerationSetpoint() const { return _acc_sp; }
+ 	void resetIntegralXY() { _vel_int.xy() = matrix::Vector2f(); }
+ 
+ 	/**
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.cpp b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+index 3931125289..dce1b96515 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.cpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+@@ -188,6 +188,31 @@ MulticopterRateControl::Run()
+ 		// run the rate controller
+ 		if (_vehicle_control_mode.flag_control_rates_enabled) {
+ 
++			// lqi_control mux: track the applied output of the previous run while lqi_control owned it (before the
++			// resets below, as the harness tracks after its own step)
++			// the mux source (newest lqi_status) and the tracking input of the previous run's gyro sample (gates.toml 10cb:
++			// lqi_track_input is queued because this work item and lqi_control run in either order within a step)
++			_lqi_status_sub.update(&_lqi_status);
++			lqi_track_input_s lqi_trk{};
++			bool lqi_trk_found = _lqi_own_prev_sample != 0 && _lqi_trk_last.timestamp_sample == _lqi_own_prev_sample;
++
++			if (lqi_trk_found) { lqi_trk = _lqi_trk_last; }
++
++			lqi_track_input_s lqi_msg;
++
++			while (_lqi_track_input_sub.update(&lqi_msg)) {
++				_lqi_trk_last = lqi_msg;
++
++				if (_lqi_own_prev_sample != 0 && lqi_msg.timestamp_sample == _lqi_own_prev_sample) { lqi_trk = lqi_msg; lqi_trk_found = true; }
++			}
++
++			// gates.toml 10bw (design VC3): only while the law output is applied (lqi_status.track), first order with
++			// gain a = min(dt * trk_rate, 1) using the dt of the run that produced the own output
++			if (_vehicle_status.is_vtol && lqi_trk_found && lqi_trk.track) {
++				const float a = math::min(_lqi_dt_prev * lqi_trk.trk_rate, 1.f);
++				_rate_control.addIntegral((matrix::Vector3f(lqi_trk.u[0], lqi_trk.u[1], lqi_trk.u[2]) - _lqi_torque_own_prev) * a);
++			}
++
+ 			// reset integral if disarmed
+ 			if (!_vehicle_control_mode.flag_armed || _vehicle_status.vehicle_type != vehicle_status_s::VEHICLE_TYPE_ROTARY_WING) {
+ 				_rate_control.resetIntegral();
+@@ -257,11 +282,26 @@ MulticopterRateControl::Run()
+ 
+ 			vehicle_thrust_setpoint.timestamp_sample = angular_velocity.timestamp_sample;
+ 			vehicle_thrust_setpoint.timestamp = hrt_absolute_time();
+-			_vehicle_thrust_setpoint_pub.publish(vehicle_thrust_setpoint);
+-
+ 			vehicle_torque_setpoint.timestamp_sample = angular_velocity.timestamp_sample;
+ 			vehicle_torque_setpoint.timestamp = hrt_absolute_time();
+-			_vehicle_torque_setpoint_pub.publish(vehicle_torque_setpoint);
++
++			// lqi_control mux: shadow first (it triggers lqi_control, queued before vtol_att_control), then the virtual
++			// topics unless lqi_control owns the loop (its newest status, one run old, fresh)
++			const bool lqi_owns = _vehicle_status.is_vtol && _lqi_status.owns_loop
++					      && angular_velocity.timestamp_sample <= _lqi_status.timestamp_sample + 8_ms;
++
++			if (_vehicle_status.is_vtol) {
++				_vehicle_thrust_setpoint_shadow_pub.publish(vehicle_thrust_setpoint);
++				_vehicle_torque_setpoint_shadow_pub.publish(vehicle_torque_setpoint);
++				_lqi_torque_own_prev = matrix::Vector3f(vehicle_torque_setpoint.xyz);
++				_lqi_own_prev_sample = angular_velocity.timestamp_sample;
++				_lqi_dt_prev = dt;
++			}
++
++			if (!lqi_owns) {
++				_vehicle_thrust_setpoint_pub.publish(vehicle_thrust_setpoint);
++				_vehicle_torque_setpoint_pub.publish(vehicle_torque_setpoint);
++			}
+ 
+ 			updateActuatorControlsStatus(vehicle_torque_setpoint, dt);
+ 
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.hpp b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+index 1a2427da18..a9b0767201 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.hpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+@@ -60,6 +60,8 @@
+ #include <uORB/topics/vehicle_status.h>
+ #include <uORB/topics/vehicle_thrust_setpoint.h>
+ #include <uORB/topics/vehicle_torque_setpoint.h>
++#include <uORB/topics/lqi_status.h>
++#include <uORB/topics/lqi_track_input.h>
+ 
+ using namespace time_literals;
+ 
+@@ -110,6 +112,19 @@ private:
+ 	uORB::Publication<vehicle_torque_setpoint_s>	_vehicle_torque_setpoint_pub;
+ 	uORB::Publication<vehicle_thrust_setpoint_s>	_vehicle_thrust_setpoint_pub;
+ 
++	// lqi_control mux (thesis S7, tiltrotor_v2_px4/lqi CONTRACT v1.12 section 9): this chain's output goes to the shadow
++	// topics every run (VTOL) and to the virtual topics only while lqi_control does not own the loop; while it owns, the
++	// rate integrator tracks the applied output (I += u_lqi - u_own of the previous run), so a handback is bumpless
++	uORB::Subscription _lqi_status_sub{ORB_ID(lqi_status)};
++	uORB::Subscription _lqi_track_input_sub{ORB_ID(lqi_track_input)};   // queued (gates.toml 10cb)
++	lqi_track_input_s _lqi_trk_last{};
++	uORB::Publication<vehicle_torque_setpoint_s>	_vehicle_torque_setpoint_shadow_pub{ORB_ID(vehicle_torque_setpoint_shadow_mc)};
++	uORB::Publication<vehicle_thrust_setpoint_s>	_vehicle_thrust_setpoint_shadow_pub{ORB_ID(vehicle_thrust_setpoint_shadow_mc)};
++	lqi_status_s _lqi_status{};
++	matrix::Vector3f _lqi_torque_own_prev{};        // this chain's published torque of the previous run
++	hrt_abstime _lqi_own_prev_sample{0};            // its gyro sample
++	float _lqi_dt_prev{0.f};                         // its dt (tracking gain a = min(dt * trk_rate, 1), gates.toml 10bw)
++
+ 	vehicle_control_mode_s	_vehicle_control_mode{};
+ 	vehicle_status_s	_vehicle_status{};
+ 
+diff --git a/src/modules/vtol_att_control/tiltrotor.cpp b/src/modules/vtol_att_control/tiltrotor.cpp
+index 7fb52b4688..a9a083c6f4 100644
+--- a/src/modules/vtol_att_control/tiltrotor.cpp
++++ b/src/modules/vtol_att_control/tiltrotor.cpp
+@@ -410,6 +410,32 @@ void Tiltrotor::fill_actuator_outputs()
+ 	tiltrotor_extra_controls.collective_thrust_normalized_setpoint = collective_thrust_normalized_setpoint;
+ 	tiltrotor_extra_controls.timestamp = hrt_absolute_time();
+ 	_tiltrotor_extra_controls_pub.publish(tiltrotor_extra_controls);
++
++	// routing state of this run for lqi_control (thesis S7, CONTRACT section 3): behaviour-neutral publication
++	vtol_blend_status_s blend{};
++	blend.timestamp_sample = _vehicle_torque_setpoint_virtual_mc->timestamp_sample;
++
++	switch (_vtol_mode) {
++	case vtol_mode::MC_MODE: blend.vtol_mode = 0; break;
++
++	case vtol_mode::TRANSITION_FRONT_P1: blend.vtol_mode = 1; break;
++
++	case vtol_mode::TRANSITION_FRONT_P2: blend.vtol_mode = 2; break;
++
++	case vtol_mode::FW_MODE: blend.vtol_mode = 3; break;
++
++	case vtol_mode::TRANSITION_BACK: blend.vtol_mode = 4; break;
++	}
++
++	blend.mc_roll_weight = _mc_roll_weight;
++	blend.mc_pitch_weight = _mc_pitch_weight;
++	blend.mc_yaw_weight = _mc_yaw_weight;
++	blend.mc_throttle_weight = _mc_throttle_weight;
++	blend.tilt_control = _tilt_control;
++	blend.time_since_trans_start = _time_since_trans_start;
++	blend.thrust_transition = _thrust_transition;
++	blend.timestamp = hrt_absolute_time();
++	_vtol_blend_status_pub.publish(blend);
+ }
+ 
+ void Tiltrotor::blendThrottleAfterFrontTransition(float scale)
+diff --git a/src/modules/vtol_att_control/tiltrotor.h b/src/modules/vtol_att_control/tiltrotor.h
+index cac172c2ae..6c7045bd87 100644
+--- a/src/modules/vtol_att_control/tiltrotor.h
++++ b/src/modules/vtol_att_control/tiltrotor.h
+@@ -46,6 +46,7 @@
+ 
+ #include <uORB/Publication.hpp>
+ #include <uORB/topics/tiltrotor_extra_controls.h>
++#include <uORB/topics/vtol_blend_status.h>
+ 
+ class Tiltrotor : public VtolType
+ {
+@@ -81,6 +82,7 @@ private:
+ 	vtol_mode _vtol_mode{vtol_mode::MC_MODE};			/**< vtol flight mode, defined by enum vtol_mode */
+ 
+ 	uORB::Publication<tiltrotor_extra_controls_s>	_tiltrotor_extra_controls_pub{ORB_ID(tiltrotor_extra_controls)};
++	uORB::Publication<vtol_blend_status_s>		_vtol_blend_status_pub{ORB_ID(vtol_blend_status)};	// thesis S7, behaviour-neutral
+ 
+ 	float _tilt_control{0.0f};		/**< actuator value for the tilt servo */
+ 

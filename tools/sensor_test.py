@@ -593,7 +593,7 @@ def main():
     allpass = report(c, verdict)
     print('raw PX4 output saved: %s' % path)
     if not allpass and '--diagnose' not in sys.argv:
-        print('For the parts that fail, run:  python3 tools/sensor_test.py --diagnose')
+        print('For the parts that fail, run:  %s tools/sensor_test.py --diagnose' % ('python' if os.name == 'nt' else 'python3'))
     if '--diagnose' in sys.argv:
         diagnose(run, verdict)
     raise SystemExit(0 if allpass else 1)

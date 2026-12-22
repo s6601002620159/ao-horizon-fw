@@ -5,6 +5,9 @@ bypassing the STM32 SPI/I2C peripherals and the PX4 drivers.
 Purpose: split "sensor hardware is dead" from "firmware bus setup is wrong". If a sensor answers
 here but not to its PX4 driver, the fault is in the firmware (pins, AF, clocks, bus config).
 
+  tools/bitbang_probe.py --watch 60 press test: repeat a short probe for 60 s, one line per pass
+  tools/bitbang_probe.py --i2c1     scan the external GPS1 port (PB8/PB9) - known-good control
+  tools/bitbang_probe.py --matrix   line states: idle under pull-up/down, bridge search, SDO drive check
   tools/bitbang_probe.py --full     every I2C2 address 0x08-0x77 + WHO_AM_I in SPI mode 0 and 3
   tools/bitbang_probe.py            I2C2 address probe (IST8310 0x0C, BMP581 0x46/0x47,
                                     ICP-20100 0x63/0x64, empty 0x50 as control) + ICM-45686
@@ -28,8 +31,9 @@ def w(pin, v, od=False):
     return 'gpio write %s %d %s--force' % (pin, v, 'OPENDRAIN ' if od else '')
 
 
-def r(pin):
-    return 'gpio read %s --force' % pin
+def r(pin, pull=None):
+    """Read a pin as an input; pull = 'PULLUP' / 'PULLDOWN' (internal ~40k) or None (floating)."""
+    return 'gpio read %s %s--force' % (pin, pull + ' ' if pull else '')
 
 
 def i2c_probe(addr):
@@ -49,7 +53,7 @@ def i2c_probe(addr):
     return c
 
 
-def spi_whoami(cs, sck, mosi, miso):
+def spi_whoami(cs, sck, mosi, miso, pull=None):
     """SPI mode 3 read of ICM-45686 register 0x72 (WHO_AM_I, expect 0xE9)."""
     c = [w(sck, 1), w(cs, 1), w(cs, 0)]            # SCK idle high, select
     mo = None
@@ -60,7 +64,7 @@ def spi_whoami(cs, sck, mosi, miso):
             c.append(w(mosi, b)); mo = b
         c.append(w(sck, 1))                         # device samples on the rising edge
     for i in range(8):
-        c += [w(sck, 0), w(sck, 1), r(miso)]        # device shifts out on the falling edge
+        c += [w(sck, 0), w(sck, 1), r(miso, pull)]  # device shifts out on the falling edge
     c.append(w(cs, 1))
     return c
 
@@ -97,9 +101,143 @@ def reads(results):
     return out
 
 
+IMUS = {
+    'IMU1 U401 (SPI1)': {'CS': 'A4', 'SCK': 'A5', 'SDI': 'A7', 'SDO': 'A6', 'INT1': 'C4'},
+    'IMU2 U402 (SPI4)': {'CS': 'E11', 'SCK': 'E12', 'SDI': 'E14', 'SDO': 'E13', 'INT1': 'E15'},
+}
+
+
+def matrix():
+    """Electrical state of every sensor line, without assuming the sensors work:
+    1. idle: each line released and read under the internal pull-up and pull-down
+       (float = nothing drives it, HELD = something holds it against the ~40k pull)
+    2. drive: CS, SCK and SDI are driven high and low one at a time (their normal direction)
+       while the other lines are read against the opposite pull: a line that follows = bridge
+    3. WHO_AM_I read with SDO under pull-up and pull-down: equal bytes = the sensor drives SDO
+    4. I2C2: SCL low must not pull SDA low and the reverse
+
+    Every pull read is issued TWICE and only the second value is used: `gpio read` samples the pin
+    well under a microsecond after it switches the pull on, before the line has moved, so a single
+    read returns the level left by the previous command (found 2026-12-22: it made floating lines
+    look "stuck").
+    """
+    steps = []                                   # (tag or None, command)
+
+    def settled(tag, pin, pull):
+        steps.extend([(None, r(pin, pull)), (tag, r(pin, pull))])
+
+    for g, pins in IMUS.items():
+        for name, pin in pins.items():
+            settled(('idle', g, name, 'PU'), pin, 'PULLUP')
+            settled(('idle', g, name, 'PD'), pin, 'PULLDOWN')
+            steps.append((None, r(pin)))
+    for g, pins in IMUS.items():
+        for dname in ('CS', 'SCK', 'SDI'):
+            for lvl in (1, 0):
+                steps.append((None, w(pins[dname], lvl)))
+                for oname, opin in pins.items():
+                    if oname != dname:
+                        settled(('drv', g, dname, lvl, oname), opin, 'PULLDOWN' if lvl else 'PULLUP')
+                        steps.append((None, r(opin)))
+            steps.append((None, r(pins[dname])))
+    for g, pins in IMUS.items():
+        for pull in ('PULLUP', 'PULLDOWN'):
+            steps += [(None, r(pins['SDO'], pull))] * 2          # let the pull settle before the frame
+            k = 0
+            for c in spi_whoami(pins['CS'], pins['SCK'], pins['SDI'], pins['SDO'], pull):
+                if c.startswith('gpio read'):
+                    steps.append((('who', g, pull, k), c)); k += 1
+                else:
+                    steps.append((None, c))
+    steps += [(None, r(SCL)), (None, r(SDA)),
+              (None, w(SCL, 0, True)), (('i2c', 'SDA while SCL is driven low'), r(SDA)), (None, w(SCL, 1, True)),
+              (None, w(SDA, 0, True)), (('i2c', 'SCL while SDA is driven low'), r(SCL)), (None, w(SDA, 1, True)),
+              (('i2c', 'SCL idle'), r(SCL)), (('i2c', 'SDA idle'), r(SDA))]
+    steps += [(None, c) for c in release_all()]
+    print('== %d NSH commands, please wait' % len(steps), flush=True)
+    res = mavsh.run([c for _, c in steps], echo=False)
+    val = {}
+    for (tag, cmd), (_, txt) in zip(steps, res):
+        if 'FAIL' in txt:
+            raise SystemExit('!! NSH refused: %s\n%s' % (cmd, txt))
+        if tag:
+            m = re.search(r'^([01]) OK', txt, re.M)
+            val[tag] = int(m.group(1)) if m else None
+    word = {(1, 0): 'float', (1, 1): 'HELD HIGH', (0, 0): 'HELD LOW', (0, 1): '?? (0 with pull-up, 1 with pull-down)'}
+    for g, pins in IMUS.items():
+        print('\n%s' % g)
+        idle = {n: (val[('idle', g, n, 'PU')], val[('idle', g, n, 'PD')]) for n in pins}
+        print('  idle :  ' + '   '.join('%s=%s' % (n, word.get(idle[n], idle[n])) for n in pins))
+        for dname in ('CS', 'SCK', 'SDI'):
+            notes = []
+            for oname in pins:
+                if oname == dname:
+                    continue
+                # read against the opposite pull: (0 while driver high, 1 while driver low) = independent
+                hi, lo = val[('drv', g, dname, 1, oname)], val[('drv', g, dname, 0, oname)]
+                if (hi, lo) == (1, 0):
+                    notes.append('%s FOLLOWS (bridge?)' % oname)
+                elif (hi, lo) != (0, 1):
+                    notes.append('%s held %s/%s' % (oname, hi, lo))
+            print('  drive %-3s -> %s' % (dname, ', '.join(notes) if notes else 'no other line follows'))
+        for pull in ('PULLUP', 'PULLDOWN'):
+            bits = [val[('who', g, pull, k)] for k in range(8)]
+            print('  WHO_AM_I, SDO under %-8s: bits %s' % (pull, ''.join(str(b) for b in bits)))
+    print('\nI2C2')
+    for tag, v in val.items():
+        if tag[0] == 'i2c':
+            print('  %-28s %s' % (tag[1], v))
+    print('(pins released to inputs)')
+
+
+def watch(seconds):
+    """Repeat a short probe and print one line per pass, for the press test: press each sensor
+    down gently with a toothpick (not metal) and see whether any of them starts to answer."""
+    import time
+    names = [('IST8310', 0x0C), ('BMP581', 0x46), ('ICP-20100', 0x63)]
+    cmds = []
+    for _, a in names:
+        cmds += i2c_probe(a)
+    for pins in IMUS.values():
+        cmds += [r(pins['SDO'], 'PULLDOWN')] * 2 + spi_whoami(pins['CS'], pins['SCK'], pins['SDI'], pins['SDO'], 'PULLDOWN')
+    cmds += release_all()
+    t0, hits, n = time.time(), 0, 0
+    print('== press test for %d s: IMU byte 0xE9 or any ACK = that sensor answered' % seconds, flush=True)
+    while time.time() - t0 < seconds:
+        v = reads(mavsh.run(cmds, echo=False))
+        acks = [nm for (nm, _), a in zip(names, v[:3]) if a == 0]
+        rest = v[3:]
+        imu = []
+        for i in range(2):
+            bits = rest[i * 10 + 2:i * 10 + 10]
+            imu.append(sum((b or 0) << (7 - k) for k, b in enumerate(bits)))
+        hit = bool(acks) or 0xE9 in imu
+        hits += hit; n += 1
+        print('%5.1f s  I2C: %-28s IMU1 0x%02X  IMU2 0x%02X %s' % (
+            time.time() - t0, ', '.join(acks) if acks else 'no ACK', imu[0], imu[1], '  <== ANSWER' if hit else ''), flush=True)
+    print('== %d passes, %d with an answer' % (n, hits))
+
+
 def main():
+    global SCL, SDA
+    if '--i2c1' in sys.argv:                     # external GPS/compass port CN705 (PB8/PB9): known-good control
+        SCL, SDA = 'B8', 'B9'
+        plan = [('0x%02X' % a, i2c_probe(a)) for a in range(0x08, 0x78)]
+        res = mavsh.run([c for _, cs in plan for c in cs] + [r(SCL), r(SDA)], echo=False)
+        k, acks = 0, []
+        for label, cs in plan:
+            if reads(res[k:k + len(cs)])[0] == 0:
+                acks.append(label)
+            k += len(cs)
+        print('I2C1 (GPS1 port CN705) scan 0x08-0x77: %s' % (', '.join(acks) if acks else 'no ACK at any address'))
+        return
+    if '--watch' in sys.argv:
+        i = sys.argv.index('--watch')
+        return watch(float(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 60)
     if '--full' in sys.argv:
         return full()
+    if '--matrix' in sys.argv:
+        return matrix()
     plan = []
     for name, addr in [('empty (control)', 0x50), ('IST8310', 0x0C), ('BMP581', 0x46), ('BMP581 alt', 0x47),
                        ('ICP-20100', 0x63), ('ICP-20100 alt', 0x64)]:

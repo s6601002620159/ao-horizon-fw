@@ -7,6 +7,7 @@ here but not to its PX4 driver, the fault is in the firmware (pins, AF, clocks, 
 
   tools/bitbang_probe.py --watch 60 press test: repeat a short probe for 60 s, one line per pass
   tools/bitbang_probe.py --i2c1     scan the external GPS1 port (PB8/PB9) - known-good control
+  tools/bitbang_probe.py --i2c4     scan the external AIR / power-module port (PD12/PD13)
   tools/bitbang_probe.py --matrix   line states: idle under pull-up/down, bridge search, SDO drive check
   tools/bitbang_probe.py --full     every I2C2 address 0x08-0x77 + WHO_AM_I in SPI mode 0 and 3
   tools/bitbang_probe.py            I2C2 address probe (IST8310 0x0C, BMP581 0x46/0x47,
@@ -220,17 +221,26 @@ def watch(seconds):
 
 def main():
     global SCL, SDA
-    if '--i2c1' in sys.argv:                     # external GPS/compass port CN705 (PB8/PB9): known-good control
-        SCL, SDA = 'B8', 'B9'
-        plan = [('0x%02X' % a, i2c_probe(a)) for a in range(0x08, 0x78)]
-        res = mavsh.run([c for _, cs in plan for c in cs] + [r(SCL), r(SDA)], echo=False)
-        k, acks = 0, []
-        for label, cs in plan:
-            if reads(res[k:k + len(cs)])[0] == 0:
-                acks.append(label)
-            k += len(cs)
-        print('I2C1 (GPS1 port CN705) scan 0x08-0x77: %s' % (', '.join(acks) if acks else 'no ACK at any address'))
-        return
+    # External ports, for a known-good control device (e.g. a TF-Luna in I2C mode, or a compass):
+    # the scan is run with the pins as wired on the board and again with SCL/SDA swapped, so the
+    # two data wires may be connected in either order.
+    for flag, pins, label in (('--i2c1', ('B8', 'B9'), 'I2C1, GPS port CN705 (pin 4 SCL, pin 5 SDA)'),
+                              ('--i2c4', ('D12', 'D13'), 'I2C4, AIR port CN703 (pin 2 SCL, pin 3 SDA)')):
+        if flag in sys.argv:
+            print('== %s' % label, flush=True)
+            for order, (scl, sda) in (('as wired on the board', pins), ('SCL/SDA swapped', pins[::-1])):
+                SCL, SDA = scl, sda
+                plan = [('0x%02X' % a_, i2c_probe(a_)) for a_ in range(0x08, 0x78)]
+                res = mavsh.run([c for _, cs in plan for c in cs] + [r(SCL), r(SDA)], echo=False)
+                k, acks = 0, []
+                for lab, cs in plan:
+                    if reads(res[k:k + len(cs)])[0] == 0:
+                        acks.append(lab)
+                    k += len(cs)
+                idle = reads(res[-2:])
+                print('  %-22s lines idle SCL=%s SDA=%s | scan 0x08-0x77: %s' % (
+                    order, idle[0], idle[1], ', '.join(acks) if acks else 'no ACK at any address'), flush=True)
+            return
     if '--watch' in sys.argv:
         i = sys.argv.index('--watch')
         return watch(float(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 60)

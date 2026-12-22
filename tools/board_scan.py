@@ -32,6 +32,10 @@ LOW_ONLY = {'PB8', 'PB9', 'PB10', 'PB11', 'PD12', 'PD13'}   # I2C lines
 # against the internal pull-up, ? = not judged (LED cathodes, analog-switch pads)
 EXPECT = {p: 'U' for p in ('PB8', 'PB9', 'PB10', 'PB11', 'PD12', 'PD13', 'PC8', 'PC9', 'PC10', 'PC11', 'PD2', 'PA9')}
 EXPECT.update({'PB0': 'D', 'PE2': '?', 'PE3': '?', 'PE4': '?', 'PC2': '?', 'PC3': '?'})
+# PA10 = OTG_FS_ID: the USB PHY keeps its own ID pull-up on the pad once USB is running, whatever the
+# GPIO mode (ST community reports; seen on Rev A 2026-12-22: reads 1 even right after `gpio write 0`,
+# while its neighbour PA9 does not follow). Unused pin on this board, so it is not judged.
+EXPECT['PA10'] = '?'
 WHAT = {'PE2': 'LED red', 'PE3': 'LED blue', 'PE4': 'LED green', 'PA0': 'AUX1', 'PA1': 'AUX2', 'PA2': 'AUX3', 'PA3': 'AUX4',
         'PA4': 'IMU1 CS', 'PA5': 'IMU1 SCK', 'PA6': 'IMU1 SDO', 'PA7': 'IMU1 SDI', 'PC4': 'IMU1 INT1', 'PB0': 'buzzer',
         'PE7': 'TEL1 RX', 'PE8': 'TEL1 TX', 'PE11': 'IMU2 CS', 'PE12': 'IMU2 SCK', 'PE13': 'IMU2 SDO', 'PE14': 'IMU2 SDI',

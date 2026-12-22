@@ -153,6 +153,28 @@ tools/nsh.py /dev/ttyUSB0 -i         # terminal (picocom, ออก Ctrl-A Ctrl-
 
 ---
 
+## ผล sensor บน Rev A แผ่นแรก (2026-12-22)
+
+PX4 ขึ้นแล้วแต่ driver ของ sensor บนบอร์ดทั้ง 5 ตัวไม่เจอชิป ผลที่วัดได้:
+
+| ตัว | ผล (วัดจริง) | สรุป |
+|---|---|---|
+| IMU2 U402 | อ่านผ่าน I2C บนขา SPI ของมันเองได้: WHO_AM_I 0xE9, ความเร่ง 0.997 g, 35 °C, ขา INT1 ทำงาน แต่ดึง CS ลงแล้วชิปยังตอบ I2C และสาย CS (PE11) ไม่ถูกดึงขึ้นเหมือนสายอื่น | ชิปดี สาย **CS ไปไม่ถึงชิป** (pad 12 ของ U402 หรือขา 41 ของ H743) ดู `imu2_cs_pad12.png` |
+| IMU1 U401 | เงียบทั้ง SPI และ I2C | ยังไม่รู้ pad ไหน |
+| U501, U502, U503 | ไม่มี ACK ทุก address บน I2C2 | ยังไม่รู้ pad ไหน |
+
+- ลายทองแดงในไฟล์ PCB ต่อครบทุก net (`tools/net_continuity.py`: 288 net, ขาด 0) จึงไม่ใช่ความผิดของ layout
+- firmware ตั้งขากับบัสตรงกับ Pixhawk 6C และเครื่องมือสั่งขาตรงอ่าน IMU2 ได้จริง จึงไม่ใช่ firmware
+- ทางแก้คือบัดกรีใหม่ (flux + ลมร้อน) ทีละตัว แล้วเช็คซ้ำทุกครั้ง:
+
+```bash
+python3 tools/bitbang_probe.py              # WHO_AM_I ทาง SPI ต้องได้ 0xE9, I2C2 ต้องมี ACK
+python3 tools/bitbang_probe.py --imu-i2c IMU2   # อ่าน IMU ผ่าน I2C บนขา SPI + ทดสอบ pad CS และ INT1
+python3 tools/bitbang_probe.py --float      # สาย CS/SCK/SDI ที่ถึงชิปจะลอยขึ้นเป็น 1
+```
+
+เครื่องมือนี้ยึดขา sensor ไว้จนกว่าจะ reboot ให้กด RESET ก่อนดูผลจาก driver ของ PX4
+
 ## ขั้น 4: F100 (px4io) ผ่าน test pad ด้านบน
 
 | Pad | สัญญาณ | ต่อ |

@@ -25,7 +25,7 @@ USB in before running it. Exit code 0 only when all five parts pass.
 Note on `listener`: the plain form (no -i / -n) is used on purpose. With -i or -n the command polls
 stdin and quits on any character, and it did not deliver in the SITL check (2026-12-22).
 """
-import datetime, glob, math, os, re, sys, time
+import datetime, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -308,22 +308,24 @@ def report(c, verdict):
 
 
 # ---------------------------------------------------------------- modes
-def board_port():
-    return (glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*') or glob.glob('/dev/ttyACM0') or [None])[0]
+INSTALL = 'A Python package is missing (%s). Install it once with:\n    python -m pip install pymavlink pyserial'
 
 
 def need_board():
-    if not board_port():
+    try:
+        import mavsh
+    except ImportError as e:
+        raise SystemExit(INSTALL % e.name)
+    if not mavsh.find_port():
         raise SystemExit('Board not found on USB. Plug the USB-C cable in, wait about 15 s, run again.\n'
-                         '(If the main LED is red and stays red, the board is in the bootloader: press RESET.)')
-    import mavsh
+                         '(Use a data cable, not a charge-only one. Close QGroundControl if it is open.)')
     return mavsh.run
 
 
 def save_raw(raw, tag):
     os.makedirs(os.path.join(REPO, 'logs'), exist_ok=True)
     path = os.path.join(REPO, 'logs', 'sensor_test_%s_%s.txt' % (tag, datetime.datetime.now().strftime('%Y%m%d_%H%M%S')))
-    open(path, 'w').write(raw)
+    open(path, 'w', encoding='utf-8', errors='replace').write(raw)
     return path
 
 
@@ -379,6 +381,7 @@ def diagnose(run, verdict):
     if not failed:
         return
     import bitbang_probe as bp
+    import mavsh
     print('\n== wire-level check of the failed parts (stops the sensor drivers and takes over their pins;'
           ' the board reboots afterwards)', flush=True)
     try:
@@ -427,10 +430,10 @@ def diagnose(run, verdict):
             pass
         t0 = time.time()
         time.sleep(4)
-        while time.time() - t0 < 30 and not glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*'):
+        while time.time() - t0 < 30 and not mavsh.find_port():
             time.sleep(0.5)
         print('(board rebooted%s; wait 15 s before the next test)' % (
-            '' if glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*') else ' but is not back on USB yet: press RESET'))
+            '' if mavsh.find_port() else ' but is not back on USB yet: unplug it and plug it in again'))
 
 
 # ---------------------------------------------------------------- self-test
@@ -509,7 +512,7 @@ def selftest():
     ok = True
     real = os.path.join(HERE, 'testdata', 'sitl_sih_listener.txt')
     if os.path.exists(real):                      # real PX4 v1.16.2 output (SITL), split per command
-        txt = clean(open(real, errors='replace').read())
+        txt = clean(open(real, encoding='utf-8', errors='replace').read())
         got = {}
         for chunk in txt.split('\nTOPIC: ')[1:]:
             name = chunk.split()[0]
@@ -528,7 +531,7 @@ def selftest():
         print('skip parser check on real output: %s missing' % real)
     real = os.path.join(HERE, 'testdata', 'ao_horizon_dmesg_nosensors.txt')
     if os.path.exists(real):                      # real console log of Rev A before the rework
-        got = parse_preflight(open(real, errors='replace').read())
+        got = parse_preflight(open(real, encoding='utf-8', errors='replace').read())
         want = ['Accel Sensor 0 missing', 'barometer 0 missing', 'ekf2 missing data', 'Gyro Sensor 0 missing',
                 'Found 0 compass (required: 1)', 'Missing FMU SD Card']
         ok &= got == want

@@ -5,6 +5,7 @@ designed by the KMUTNB team (hardware repo: AeroOptix-Horizon @2c7ed02, 2026-12-
 
 | Start here | |
 |---|---|
+| Repair sheet + sensor test for the technician (Thai) | [`docs/TECHNICIAN_TH.md`](docs/TECHNICIAN_TH.md) |
 | First flash / bring-up (Thai) | [`docs/BRINGUP_TH.md`](docs/BRINGUP_TH.md) |
 | Where to connect | [`docs/board_map.png`](docs/board_map.png) |
 | Why things are the way they are | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
@@ -19,9 +20,23 @@ tools/swd.sh                   ST-LINK: probe (chip id + oscillator test), flash
 tools/upload_usb.sh            app over USB through the PX4 bootloader
 tools/flash_dfu.sh             option B: H743 bootloader through the ST ROM DFU (BOOT0 button)
 tools/nsh.py                   NSH over USB or the CN602 debug UART, bring-up command set, logs/
+tools/mavsh.py                 NSH commands over MAVLink on USB (PX4 running); needs only pymavlink + pyserial
+tools/sensor_test.py           acceptance test of the five on-board sensors: verdict per part, --diagnose, --watch
+tools/bitbang_probe.py         wire-level probe of the sensor buses through `gpio` in NSH (I2C/SPI bit-bang)
+tools/board_scan.py            every usable H743 pin: stuck levels and bridges between neighbours
+tools/net_continuity.py        copper continuity of every net in a kicad_pcb (no KiCad needed)
 tools/board_map.py             draws docs/board_map.png from the kicad_pcb
 tools/pcb_pads.py              kicad_pcb -> ref/aoh_revA_pads.json (pad -> net)
 ref/                           netlist extract + the hardware team's pin allocation / SW notes / renders
 ```
 
 Build: `tools/build.sh all && python3 -I tools/check_pins.py`
+
+Sensor test on any PC: `python -m pip install -r requirements.txt`, plug the board in, `python tools/sensor_test.py`.
+No PX4 tree needed. Run on the real board from Linux; on Windows only the self-tests have run (workflow `selftest`).
+
+## Licences
+
+- `boards/` derives from PX4-Autopilot v1.16.2 board files (BSD 3-Clause; the file headers are kept). The images in
+  `firmware/` are PX4 + NuttX builds (BSD 3-Clause, Apache 2.0).
+- `ref/` holds files copied or extracted from the hardware repository AeroOptix-Horizon (CERN-OHL-S-2.0).

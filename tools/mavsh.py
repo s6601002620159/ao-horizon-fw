@@ -7,31 +7,80 @@ that writes.
 
   tools/mavsh.py                       run the bring-up checks (same list as tools/nsh.py)
   tools/mavsh.py "ver all" "dmesg"     run these commands
-  PORT=/dev/ttyACM0 tools/mavsh.py ... other port (default: the AO-Horizon by-id link)
+  PORT=/dev/ttyACM0 tools/mavsh.py ... other port (default: found by USB id 3185:0038; COMx on Windows)
 
-Uses MavlinkSerialPort from the PX4 tree's Tools/mavlink_shell.py (PX4_TREE, default ~/px4_y4).
-Output is also appended to logs/mavsh_<date>.log in the repo.
+Needs only Python 3 with pymavlink and pyserial (python -m pip install pymavlink pyserial); no PX4
+tree. Run on the real board from Linux; Windows is covered by the self-test workflow only. Output is also appended to logs/mavsh_<date>.log in the repo.
 """
-import os, sys, time, glob, datetime, importlib.util
+import os, sys, time, glob, datetime
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PX4 = os.environ.get('PX4_TREE', os.path.expanduser('~/px4_y4'))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 from nsh import BRINGUP  # noqa: E402  (same command list as the UART/USB-nshterm helper)
+from pymavlink import mavutil  # noqa: E402
 
-spec = importlib.util.spec_from_file_location('mavlink_shell', os.path.join(PX4, 'Tools', 'mavlink_shell.py'))
-ms = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ms)
+USB_ID = (0x3185, 0x0038)          # AO-Horizon running PX4 (the bootloader has another product id)
+
+
+def find_port():
+    """Serial port of the AO-Horizon running PX4, or None."""
+    if os.environ.get('PORT'):
+        return os.environ['PORT']
+    try:
+        from serial.tools import list_ports
+        for p in list_ports.comports():
+            if (p.vid, p.pid) == USB_ID:
+                return p.device
+    except Exception:
+        pass
+    hits = glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*')
+    return hits[0] if hits else None
+
+
+class Shell:
+    """NSH through MAVLink SERIAL_CONTROL (device 10 = shell): the protocol PX4's own
+    Tools/mavlink_shell.py uses, written here so that the tools run without a PX4 tree."""
+    DEV_SHELL = 10
+
+    def __init__(self, port, baud=57600):
+        try:
+            self.mav = mavutil.mavlink_connection(port, autoreconnect=True, baud=baud)
+        except Exception as e:
+            raise SystemExit('Cannot open %s (%s).\nClose QGroundControl and any other serial program, then try again.' % (port, e))
+        self.mav.mav.heartbeat_send(mavutil.mavlink.MAV_TYPE_GCS, mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0)
+        if self.mav.wait_heartbeat(timeout=15) is None:
+            raise SystemExit('The board on %s does not answer (no MAVLink heartbeat in 15 s).\n'
+                             'Unplug USB, plug it in again, wait 15 s and run the test again.' % port)
+        self.buf = ''
+
+    def write(self, text):
+        while text:
+            chunk, text = text[:70], text[70:]
+            data = [ord(c) for c in chunk] + [0] * (70 - len(chunk))
+            self.mav.mav.serial_control_send(
+                self.DEV_SHELL, mavutil.mavlink.SERIAL_CONTROL_FLAG_EXCLUSIVE | mavutil.mavlink.SERIAL_CONTROL_FLAG_RESPOND,
+                0, 0, len(chunk), data)
+
+    def read(self, n):
+        if not self.buf:
+            m = self.mav.recv_match(condition='SERIAL_CONTROL.count!=0', type='SERIAL_CONTROL', blocking=True, timeout=0.03)
+            if m is not None:
+                self.buf += ''.join(chr(x) for x in m.data[:m.count])
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def close(self):
+        self.mav.mav.serial_control_send(self.DEV_SHELL, 0, 0, 0, 0, [0] * 70)
 
 
 def run(cmds, port=None, echo=True):
     """Run NSH commands over the MAVLink shell; return [(cmd, output)]."""
-    port = port or os.environ.get('PORT') or (glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*') or ['/dev/ttyACM0'])[0]
+    port = port or find_port() or '/dev/ttyACM0'
     if echo:
         print('== MAVLink shell on %s' % port, flush=True)
-    sp = ms.MavlinkSerialPort(port, 57600, devnum=10)
+    sp = Shell(port)
     os.makedirs(os.path.join(REPO, 'logs'), exist_ok=True)
-    log = open(os.path.join(REPO, 'logs', 'mavsh_%s.log' % datetime.date.today().isoformat()), 'a')
+    log = open(os.path.join(REPO, 'logs', 'mavsh_%s.log' % datetime.date.today().isoformat()), 'a', encoding='utf-8', errors='replace')
     log.write('\n===== %s %s\n' % (datetime.datetime.now().isoformat(timespec='seconds'), port))
     last_hb = 0.0
     results = []
@@ -43,7 +92,7 @@ def run(cmds, port=None, echo=True):
         out, t0 = '', time.time()
         while time.time() - t0 < timeout:
             if time.time() - last_hb > 1.0:
-                sp.mav.mav.heartbeat_send(ms.mavutil.mavlink.MAV_TYPE_GCS, ms.mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0)
+                sp.mav.mav.heartbeat_send(mavutil.mavlink.MAV_TYPE_GCS, mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0)
                 last_hb = time.time()
             d = sp.read(4096)
             if d:

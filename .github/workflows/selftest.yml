@@ -1,0 +1,36 @@
+name: selftest
+# The sensor test must start on the technician's PC, whatever it runs. No board here, so this
+# checks the install, the imports, the built-in self-tests and the "board not found" message.
+on:
+  push:
+    paths: ['tools/**', 'requirements.txt', '.github/workflows/selftest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python tools/sensor_test.py --selftest
+      - run: python tools/board_scan.py --selftest
+      - name: tools import and look for the board without error
+        run: python -c "import sys; sys.path.insert(0, 'tools'); import mavsh, bitbang_probe; print('port:', mavsh.find_port())"
+      - name: without a board the test stops with a plain message
+        run: |
+          set +e
+          python tools/sensor_test.py > out.txt 2>&1
+          code=$?
+          cat out.txt
+          test "$code" -ne 0 && grep -q "Board not found on USB" out.txt

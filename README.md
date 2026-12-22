@@ -22,6 +22,8 @@ tools/flash_dfu.sh             option B: H743 bootloader through the ST ROM DFU 
 tools/nsh.py                   NSH over USB or the CN602 debug UART, bring-up command set, logs/
 tools/mavsh.py                 NSH commands over MAVLink on USB (PX4 running); needs only pymavlink + pyserial
 tools/sensor_test.py           acceptance test of the five on-board sensors: verdict per part, --diagnose, --watch
+tools/fake_board.py            simulated AO-Horizon (real MAVLink + NSH framing) for tests without hardware
+tools/e2e_sim.py               runs the sensor test's command line against fake_board.py, all modes
 tools/bitbang_probe.py         wire-level probe of the sensor buses through `gpio` in NSH (I2C/SPI bit-bang)
 tools/board_scan.py            every usable H743 pin: stuck levels and bridges between neighbours
 tools/net_continuity.py        copper continuity of every net in a kicad_pcb (no KiCad needed)
@@ -33,7 +35,8 @@ ref/                           netlist extract + the hardware team's pin allocat
 Build: `tools/build.sh all && python3 -I tools/check_pins.py`
 
 Sensor test on any PC: `python -m pip install -r requirements.txt`, plug the board in, `python tools/sensor_test.py`.
-No PX4 tree needed. Run on the real board from Linux; on Windows only the self-tests have run (workflow `selftest`).
+No PX4 tree needed. Run on the real board from Linux. On Windows and macOS the workflow `selftest` runs every mode
+against a simulated board (`tools/e2e_sim.py`); the USB serial driver of those systems is the one part not exercised.
 
 ## Licences
 

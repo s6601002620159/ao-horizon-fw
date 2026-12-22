@@ -24,20 +24,21 @@ ms = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ms)
 
 
-def main():
-    cmds = sys.argv[1:] or BRINGUP
-    if cmds[:1] in (['-h'], ['--help']):
-        print(__doc__)
-        return
-    port = os.environ.get('PORT') or (glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*') or ['/dev/ttyACM0'])[0]
-    print('== MAVLink shell on %s' % port, flush=True)
+def run(cmds, port=None, echo=True):
+    """Run NSH commands over the MAVLink shell; return [(cmd, output)]."""
+    port = port or os.environ.get('PORT') or (glob.glob('/dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon*') or ['/dev/ttyACM0'])[0]
+    if echo:
+        print('== MAVLink shell on %s' % port, flush=True)
     sp = ms.MavlinkSerialPort(port, 57600, devnum=10)
     os.makedirs(os.path.join(REPO, 'logs'), exist_ok=True)
     log = open(os.path.join(REPO, 'logs', 'mavsh_%s.log' % datetime.date.today().isoformat()), 'a')
     log.write('\n===== %s %s\n' % (datetime.datetime.now().isoformat(timespec='seconds'), port))
     last_hb = 0.0
+    results = []
 
-    def until_prompt(timeout):
+    def until_prompt(timeout, echo_of=None):
+        """Read until a prompt that comes AFTER the echo of our command (stale prompts from an
+        earlier session would otherwise end the wait early and shift every result by one)."""
         nonlocal last_hb
         out, t0 = '', time.time()
         while time.time() - t0 < timeout:
@@ -47,22 +48,38 @@ def main():
             d = sp.read(4096)
             if d:
                 out += d
-                if out.rstrip().endswith('nsh>'):
+                clean = out.replace('\x1b[K', '').replace('\r', '')
+                tail = clean.split(echo_of, 1)[1] if echo_of and echo_of in clean else ('' if echo_of else clean)
+                if tail.rstrip().endswith('nsh>'):
                     break
         return out
 
     sp.write('\n')
-    until_prompt(3)
+    until_prompt(2)            # drain whatever an earlier session left behind
+    sp.write('echo mavsh-sync\n')
+    until_prompt(5, 'echo mavsh-sync')
     try:
         for cmd in cmds:
             sp.write(cmd + '\n')
-            out = until_prompt(20 if cmd.startswith(('i2cdetect', 'dmesg', 'sensors')) else 10)
-            block = '\n$ %s\n%s' % (cmd, out.replace('\r', ''))
-            print(block, flush=True)
+            out = until_prompt(20 if cmd.startswith(('i2cdetect', 'dmesg', 'sensors')) else 10, cmd)
+            out = out.replace('\r', '').replace('\x1b[K', '')
+            results.append((cmd, out))
+            block = '\n$ %s\n%s' % (cmd, out)
+            if echo:
+                print(block, flush=True)
             log.write(block)
     finally:
         sp.close()
         log.close()
+    return results
+
+
+def main():
+    cmds = sys.argv[1:] or BRINGUP
+    if cmds[:1] in (['-h'], ['--help']):
+        print(__doc__)
+        return
+    run(cmds)
 
 
 if __name__ == '__main__':

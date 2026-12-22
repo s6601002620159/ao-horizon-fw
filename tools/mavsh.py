@@ -49,6 +49,7 @@ class Shell:
             raise SystemExit('Cannot open %s (%s).\nClose QGroundControl and any other serial program, then try again.' % (port, e))
         self.mav.mav.heartbeat_send(mavutil.mavlink.MAV_TYPE_GCS, mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0)
         if self.mav.wait_heartbeat(timeout=15) is None:
+            self._release()
             raise SystemExit('The board on %s does not answer (no MAVLink heartbeat in 15 s).\n'
                              'Unplug USB, plug it in again, wait 15 s and run the test again.' % port)
         self.buf = ''
@@ -70,7 +71,20 @@ class Shell:
         return out
 
     def close(self):
-        self.mav.mav.serial_control_send(self.DEV_SHELL, 0, 0, 0, 0, [0] * 70)
+        """End the shell session AND release the port. Windows opens a COM port exclusively, and
+        pymavlink keeps the last connection alive in a global, so without this the next run() in
+        the same process (--watch, --diagnose) could not open the port again."""
+        try:
+            self.mav.mav.serial_control_send(self.DEV_SHELL, 0, 0, 0, 0, [0] * 70)
+        except Exception:
+            pass
+        self._release()
+
+    def _release(self):
+        try:
+            self.mav.close()
+        except Exception:
+            pass
 
 
 def run(cmds, port=None, echo=True):
@@ -124,6 +138,10 @@ def run(cmds, port=None, echo=True):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(errors='replace')      # never die on a console that lacks a character
+    except AttributeError:
+        pass
     cmds = sys.argv[1:] or BRINGUP
     if cmds[:1] in (['-h'], ['--help']):
         print(__doc__)

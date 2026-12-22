@@ -424,16 +424,22 @@ def diagnose(run, verdict):
             bp.imu_i2c(p['key'])
             print('   (WHO_AM_I 0xE9 on line 1 = the chip, its power, SCK and SDI pads are good; line 2 then tells about the CS pad)')
     finally:
+        sent = True
         try:
             run(['reboot'], echo=False)
+        except SystemExit:
+            sent = False                     # the board could not be reached at all
         except BaseException:
-            pass
+            pass                             # the port dies while the board resets: expected
         t0 = time.time()
         time.sleep(4)
         while time.time() - t0 < 30 and not mavsh.find_port():
             time.sleep(0.5)
-        print('(board rebooted%s; wait 15 s before the next test)' % (
-            '' if mavsh.find_port() else ' but is not back on USB yet: unplug it and plug it in again'))
+        if not sent:
+            print('(could not reach the board to reboot it: unplug USB and plug it in again before the next test)')
+        else:
+            print('(board rebooted%s; wait 15 s before the next test)' % (
+                '' if mavsh.find_port() else ' but is not back on USB yet: unplug it and plug it in again'))
 
 
 # ---------------------------------------------------------------- self-test
@@ -581,6 +587,10 @@ def selftest():
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(errors='replace')      # never die on a console that lacks a character
+    except AttributeError:
+        pass
     if '--selftest' in sys.argv:
         raise SystemExit(selftest())
     run = need_board()

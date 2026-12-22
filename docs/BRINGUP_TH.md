@@ -175,6 +175,13 @@ python3 tools/bitbang_probe.py --float      # สาย CS/SCK/SDI ที่ถ�
 
 เครื่องมือนี้ยึดขา sensor ไว้จนกว่าจะ reboot ให้กด RESET ก่อนดูผลจาก driver ของ PX4
 
+### เช็คทั้งบอร์ดรอบเย็น 2026-12-22
+
+- `python3 tools/board_scan.py` (ขา H743 76 ขา, คู่ขาติดกัน 68 คู่): ไม่มีขาลัดกัน ไม่มีสายค้าง pull-up ของ I2C ทั้ง 3 บัสและของ SD อยู่ครบ รันเสร็จต้อง `reboot`
+- app ใหม่ (build 2026-12-22 17:37) ลงแล้ว: แก้ "PX4IO Not Supported" (D21) และ "system power unavailable" (D22) ตอนนี้ px4io ฟ้องว่าคุยกับ IO ไม่ได้ ซึ่งถูกต้องเพราะ F100 ยังว่าง
+- parameter เก็บใน flash ได้จริง: ตั้งค่า บันทึก รีบูต ค่ายังอยู่ (ข้อความ "param import failed" ตอนบูตแรกๆ เกิดจากยังไม่เคยบันทึกค่าใดเลย)
+- IO firmware ที่ฝังใน app เป็นตัวของ AO-Horizon (md5 ตรงกับ `firmware/kmutnb_ao-horizon-io_default.bin`)
+
 ## ขั้น 4: F100 (px4io) ผ่าน test pad ด้านบน
 
 | Pad | สัญญาณ | ต่อ |

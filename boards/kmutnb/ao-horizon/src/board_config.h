@@ -76,6 +76,10 @@
  */
 
 #define BOARD_USES_PX4IO_VERSION       2
+/* The F100 is always fitted and there are no version-sense resistors, so the manifest is static.
+ * Without this PX4_MFT_HW_SUPPORTED(PX4_MFT_PX4IO) is 0 and px4io refuses to start
+ * ("PX4IO Not Supported", seen on Rev A 2026-12-22). */
+#define BOARD_HAS_STATIC_MANIFEST      1
 #define PX4IO_SERIAL_DEVICE            "/dev/ttyS3"
 #define PX4IO_SERIAL_TX_GPIO           GPIO_USART6_TX
 #define PX4IO_SERIAL_RX_GPIO           GPIO_USART6_RX

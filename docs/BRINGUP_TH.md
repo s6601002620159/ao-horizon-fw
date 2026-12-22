@@ -182,6 +182,19 @@ python3 tools/bitbang_probe.py --float      # สาย CS/SCK/SDI ที่ถ�
 - parameter เก็บใน flash ได้จริง: ตั้งค่า บันทึก รีบูต ค่ายังอยู่ (ข้อความ "param import failed" ตอนบูตแรกๆ เกิดจากยังไม่เคยบันทึกค่าใดเลย)
 - IO firmware ที่ฝังใน app เป็นตัวของ AO-Horizon (md5 ตรงกับ `firmware/kmutnb_ao-horizon-io_default.bin`)
 
+### เทส sensor หลังบอร์ดกลับจากช่าง
+
+1. เสียบ USB-C วางบอร์ดราบ หงายด้านบน ไม่ขยับ รอ 15 วินาที
+2. `python3 tools/sensor_test.py` ใช้ราว 10 วินาที ผ่านครบจะขึ้น `RESULT: 5 of 5 pass`
+3. มีตัวไม่ผ่าน: `python3 tools/sensor_test.py --diagnose` วัดที่สายตรงๆ แล้วบอกว่าชิปเงียบ หรือขาไหนไม่ถึง ใช้ราว 1 นาที บอร์ดรีบูตเองตอนจบ
+4. ผ่านครบแล้ว: `python3 tools/sensor_test.py --watch 60` แล้วเคาะบอร์ดกับตัว sensor เบาๆ รอยบัดกรีที่หลวมจะขึ้น `DROP-OUTS`
+
+ตัวเทสอ่านอย่างเดียว ไม่เขียน flash หรือ parameter ผลดิบเก็บใน `logs/sensor_test_run_*.txt`
+
+ขั้นต่ำที่ไปต่อได้คือ IMU 1 ตัว baro 1 ตัว เข็มทิศ 1 ตัว (เข็มทิศใช้ของ GPS ภายนอกแทนได้)
+
+ผลก่อนส่งซ่อม (2026-12-22 18:30): ผ่าน 0 จาก 5 `--diagnose` ยืนยันซ้ำว่า U402 ตอบ WHO_AM_I 0xE9 ผ่าน I2C บนขา SPI ของมันและไม่เห็นสาย CS ส่วน U401 U501 U502 U503 เงียบ
+
 ## ขั้น 4: F100 (px4io) ผ่าน test pad ด้านบน
 
 | Pad | สัญญาณ | ต่อ |

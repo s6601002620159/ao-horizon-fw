@@ -1,0 +1,181 @@
+INFO  [px4] instance: 7
+
+______  __   __    ___ 
+| ___ \ \ \ / /   /   |
+| |_/ /  \ V /   / /| |
+|  __/   /   \  / /_| |
+| |     / /^\ \ \___  |
+\_|     \/   \/     |_/
+
+px4 starting.
+
+INFO  [px4] startup script: /bin/sh etc/init.d-posix/rcS 7
+env SYS_AUTOSTART: 10040
+INFO  [param] selected parameter default file parameters.bson
+INFO  [param] selected parameter backup file parameters_backup.bson
+  SYS_AUTOCONFIG: curr: 0 -> new: 1
+  MAV_SYS_ID: curr: 1 -> new: 8
+  UXRCE_DDS_KEY: curr: 1 -> new: 8
+  SYS_AUTOSTART: curr: 0 -> new: 10040
+  CAL_ACC0_ID: curr: 0 -> new: 1310988
+  CAL_GYRO0_ID: curr: 0 -> new: 1310988
+  CAL_ACC1_ID: curr: 0 -> new: 1310996
+  CAL_GYRO1_ID: curr: 0 -> new: 1310996
+  CAL_ACC2_ID: curr: 0 -> new: 1311004
+  CAL_GYRO2_ID: curr: 0 -> new: 1311004
+  CAL_MAG0_ID: curr: 0 -> new: 197388
+  CAL_MAG0_PRIO: curr: -1 -> new: 50
+  CAL_MAG1_ID: curr: 0 -> new: 197644
+  CAL_MAG1_PRIO: curr: -1 -> new: 50
+  SENS_BOARD_X_OFF: curr: 0.0000 -> new: 0.0000
+  SENS_DPRES_OFF: curr: 0.0000 -> new: 0.0010
+INFO  [dataman] data manager file './dataman' size is 1208528 bytes
+INFO  [init] SIH simulator
+INFO  [simulator_sih] Simulation loop with 250 Hz (4000 us sim time interval)
+INFO  [simulator_sih] Simulation with 1.0x speedup. Loop with (4000 us wall time interval)
+INFO  [lockstep_scheduler] setting initial absolute time to 4000 us
+INFO  [commander] LED: open /dev/led0 failed (22)
+INFO  [uxrce_dds_client] init UDP agent IP:127.0.0.1, port:8888
+INFO  [mavlink] mode: Normal, data rate: 4000000 B/s on udp port 18577 remote port 14550
+INFO  [mavlink] mode: Onboard, data rate: 4000000 B/s on udp port 14587 remote port 14547
+INFO  [mavlink] mode: Onboard, data rate: 4000 B/s on udp port 14287 remote port 14037
+INFO  [mavlink] mode: Gimbal, data rate: 400000 B/s on udp port 13037 remote port 13287
+INFO  [mavlink] mode: Custom, data rate: 400000 B/s on udp port 19457 remote port 19417
+INFO  [logger] logger started (mode=all)
+INFO  [logger] Start file log (type: full)
+INFO  [logger] [logger] ./log/2026-12-22/11_23_54.ulg	
+INFO  [logger] Opened full log file: ./log/2026-12-22/11_23_54.ulg
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+INFO  [mavlink] MAVLink only on localhost (set param MAV_{i}_BROADCAST = 1 to enable network)
+INFO  [px4] Startup script returned successfully
+pxh> INFO  [tone_alarm] home set
+INFO  [commander] [32mReady for takeoff![0m
+[2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_a[2Kpxh> listener sensor_ac[2Kpxh> listener sensor_acc[2Kpxh> listener sensor_acce[2Kpxh> listener sensor_accel
+
+TOPIC: sensor_accel
+ sensor_accel
+    timestamp: 10840000 (0.000000 seconds ago)
+    timestamp_sample: 10840000 (0 us before timestamp)
+    device_id: 1310988 (Type: 0x14, SIMULATION:1 (0x01))
+    x: 0.04650
+    y: -0.01407
+    z: -9.83550
+    temperature: 15.00000
+    error_count: 0
+    clip_counter: [0, 0, 0]
+    samples: 1
+
+pxh> [2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_g[2Kpxh> listener sensor_gy[2Kpxh> listener sensor_gyr[2Kpxh> listener sensor_gyro
+
+TOPIC: sensor_gyro
+ sensor_gyro
+    timestamp: 12800000 (0.000000 seconds ago)
+    timestamp_sample: 12800000 (0 us before timestamp)
+    device_id: 1310988 (Type: 0x14, SIMULATION:1 (0x01))
+    x: 0.00673
+    y: 0.00656
+    z: 0.00147
+    temperature: 15.00000
+    error_count: 0
+    clip_counter: [0, 0, 0]
+    samples: 1
+
+pxh> [2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_b[2Kpxh> listener sensor_ba[2Kpxh> listener sensor_bar[2Kpxh> listener sensor_baro
+
+TOPIC: sensor_baro
+ sensor_baro
+    timestamp: 14728000 (0.040000 seconds ago)
+    timestamp_sample: 14724000 (4000 us before timestamp)
+    device_id: 6620172 (Type: 0x65, SIMULATION:1 (0x04))
+    pressure: 95578.37500
+    temperature: 11.81891
+    error_count: 0
+pxh> [2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_m[2Kpxh> listener sensor_ma[2Kpxh> listener sensor_mag
+
+TOPIC: sensor_mag
+ sensor_mag
+    timestamp: 16732000 (0.004000 seconds ago)
+    timestamp_sample: 16732000 (0 us before timestamp)
+    device_id: 197388 (Type: 0x03, SIMULATION:1 (0x03))
+    x: 0.23567
+    y: -0.00003
+    z: 0.41303
+    temperature: nan
+    error_count: 0
+pxh> WARN  [health_and_arming_checks] Preflight: GPS Vertical Pos Drift too high
+[2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_g[2Kpxh> listener sensor_gp[2Kpxh> listener sensor_gps
+
+TOPIC: sensor_gps
+ sensor_gps
+    timestamp: 18672000 (0.016000 seconds ago)
+    timestamp_sample: 18672000 (0 us before timestamp)
+    latitude_deg: 47.397742
+    longitude_deg: 8.545593
+    altitude_msl_m: 489.023773
+    altitude_ellipsoid_m: 489.023773
+    time_utc_usec: 0
+    device_id: 11468804 (Type: 0xAF, SIMULATION:0 (0x00))
+    s_variance_m_s: 0.40000
+    c_variance_rad: 0.10000
+    eph: 0.90000
+    epv: 1.78000
+    hdop: 0.70000
+    vdop: 1.10000
+    noise_per_ms: 0
+    jamming_indicator: 0
+    vel_m_s: 0.04251
+    vel_n_m_s: 0.01222
+    vel_e_m_s: 0.04071
+    vel_d_m_s: -0.11791
+    cog_rad: 1.27930
+    timestamp_time_relative: 0
+    heading: nan
+    heading_offset: nan
+    heading_accuracy: 0.00000
+    rtcm_injection_rate: 0.00000
+    automatic_gain_control: 0
+    fix_type: 3
+    jamming_state: 0
+    spoofing_state: 0
+    vel_ned_valid: True
+    satellites_used: 10
+    selected_rtcm_instance: 0
+    rtcm_crc_failed: False
+    rtcm_msg_used: 0
+
+pxh> [2Kpxh> l[2Kpxh> li[2Kpxh> lis[2Kpxh> list[2Kpxh> liste[2Kpxh> listen[2Kpxh> listene[2Kpxh> listener[2Kpxh> listener [2Kpxh> listener s[2Kpxh> listener se[2Kpxh> listener sen[2Kpxh> listener sens[2Kpxh> listener senso[2Kpxh> listener sensor[2Kpxh> listener sensor_[2Kpxh> listener sensor_a[2Kpxh> listener sensor_ac[2Kpxh> listener sensor_acc[2Kpxh> listener sensor_acce[2Kpxh> listener sensor_accel
+
+TOPIC: sensor_accel
+ sensor_accel
+    timestamp: 20656000 (0.000000 seconds ago)
+    timestamp_sample: 20656000 (0 us before timestamp)
+    device_id: 1310988 (Type: 0x14, SIMULATION:1 (0x01))
+    x: -0.28213
+    y: 0.10817
+    z: -9.81114
+    temperature: 15.00000
+    error_count: 0
+    clip_counter: [0, 0, 0]
+    samples: 1
+
+pxh> [2Kpxh> u[2Kpxh> uo[2Kpxh> uor[2Kpxh> uorb[2Kpxh> uorb [2Kpxh> uorb t[2Kpxh> uorb to[2Kpxh> uorb top[2Kpxh> uorb top [2Kpxh> uorb top -[2Kpxh> uorb top -1[2Kpxh> uorb top -1 [2Kpxh> uorb top -1 s[2Kpxh> uorb top -1 se[2Kpxh> uorb top -1 sen[2Kpxh> uorb top -1 sens[2Kpxh> uorb top -1 senso[2Kpxh> uorb top -1 sensor[2Kpxh> uorb top -1 sensor_
+[2J
+[Kupdate: 1s, topics: 117, total publications: 879, 40.7 kB/s
+[KTOPIC NAME                        INST #SUB RATE #Q SIZE
+[Kdistance_sensor_mode_change_request  0    1    0  1   16 
+[Kestimator_sensor_bias                0    6    1  1  120 
+[Ksensor_accel                         0    6  250  8   48 
+[Ksensor_baro                          0    6   20  4   32 
+[Ksensor_combined                      0    2  250  1   48 
+[Ksensor_gps                           0    5    8  1  144 
+[Ksensor_gps                           1    5    0  1  144 
+[Ksensor_gyro                          0    7  250  8   48 
+[Ksensor_gyro_fft                      0    1    0  1  104 
+[Ksensor_mag                           0    3   50  4   40 
+[Ksensor_preflight_mag                 0    1   50  1   16 
+[Ksensor_selection                     0   12    0  1   16 
+pxh> [2Kpxh> c[2Kpxh> co[2Kpxh> com[2Kpxh> comm[2Kpxh> comma[2Kpxh> comman[2Kpxh> command[2Kpxh> commande[2Kpxh> commander[2Kpxh> commander [2Kpxh> commander c[2Kpxh> commander ch[2Kpxh> commander che[2Kpxh> commander chec[2Kpxh> commander check
+INFO  [commander] Preflight check: OK
+pxh> [2Kpxh> s[2Kpxh> sh[2Kpxh> shu[2Kpxh> shut[2Kpxh> shutd[2Kpxh> shutdo[2Kpxh> shutdow[2Kpxh> shutdown
+Exiting NOW.

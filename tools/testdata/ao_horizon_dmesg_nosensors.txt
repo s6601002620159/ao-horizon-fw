@@ -1,0 +1,75 @@
+== MAVLink shell on /dev/serial/by-id/usb-KMUTNB_PX4_AO-Horizon_0-if00
+$ commander check
+commander check
+INFO  [commander] Preflight check: FAILED
+nsh> 
+$ sleep 1
+sleep 1
+nsh> 
+$ dmesg
+dmesg
+RROR [dataman_client] timeout after 1000 ms!
+ERROR [dataman_client] Failed to get client ID!
+ERROR [dataman_client] timeout after 1000 ms!
+ERROR [dataman_client] Failed to get client ID!
+ERROR [dataman_client] timeout after 1000 ms!
+ERROR [dataman_client] Failed to get client ID!
+ERROR [dataman_client] timeout after 5000 ms!
+WARN  [mavlink] offboard mission init failed
+INFO  [mavlink] mode: Normal, data rate: 1200 B/s on /dev/ttyS4 @ 57600B
+ERROR [parameters] get: param 65535 invalid
+ERROR [ekf2] start failed (-1)
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+INFO  [mavlink] Starting mavlink shell
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+INFO  [mavlink] Stopping mavlink shell
+INFO  [mavlink] Starting mavlink shell
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+INFO  [mavlink] Stopping mavlink shell
+INFO  [commander] Connection to ground station lost	
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+WARN  [mavlink] Event dropped (71, 87)
+WARN  [mavlink] Event dropped (71, 87)
+INFO  [mavlink] Starting mavlink shell
+INFO  [commander] GCS connection regained	
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+WARN  [mavlink] Event dropped (88, 104)
+WARN  [mavlink] Event dropped (88, 104)
+WARN  [health_and_arming_checks] Too many arming check events (1, 14 > 14). Not reporting all
+WARN  [health_and_arming_checks] Preflight Fail: Accel Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: barometer 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: ekf2 missing data
+WARN  [health_and_arming_checks] Preflight Fail: Gyro Sensor 0 missing
+WARN  [health_and_arming_checks] Preflight Fail: Found 0 compass (required: 1)
+WARN  [health_and_arming_checks] Preflight Fail: Missing FMU SD Card
+nsh> 

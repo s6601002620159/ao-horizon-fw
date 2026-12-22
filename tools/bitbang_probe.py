@@ -341,6 +341,7 @@ def imu_i2c(which='IMU2'):
     bb.read(A, 0x00, 14, 'd1')
     bb.read(A, 0x00, 14, 'd2')
     bb.write(A, 0x10, 0x00, 'pwr_off')
+    bb.write(A, 0x18, 0x04, 'int_restore')                                      # reset value (read on U402)
     bb.read(A, 0x18, 1, 'int_rb')
     for c in release_all():
         bb.raw(c)
@@ -350,6 +351,10 @@ def imu_i2c(which='IMU2'):
     ack = lambda t: 'ACK' if v.get(t) == 0 else 'no ACK'
     who = byte_of(v, 'who')
     print('1. address 0x68: %s | WHO_AM_I = %s (expect 0xE9) [%s]' % (ack('p0'), hx(who), acks(v, 'who')))
+    if v.get('p0') != 0:
+        print('   -> the chip does not answer on I2C either, so nothing more can be read from it this way:\n'
+              '      a power, GND, SCK or SDI pad is not joined, or the chip is dead (pins released to inputs)')
+        return
     print('2. CS driven LOW : %s, %s | CS back HIGH: %s' % (ack('p_cslow1'), ack('p_cslow2'), ack('p_cshigh')))
     print('   -> ' + ('the chip still answers I2C with CS low: it does NOT see the CS line (pad 12 open)'
                       if v.get('p_cslow1') == 0 and v.get('p_cslow2') == 0 else
@@ -358,7 +363,7 @@ def imu_i2c(which='IMU2'):
     print('3. INT1 pin (H7 %s), read under pull-up / pull-down:' % int1)
     for tag, what in (('int_a', 'INT1_CONFIG2=0x00'), ('int_b', 'INT1_CONFIG2=0x01'), ('int_c', 'INT1_CONFIG2=0x00')):
         print('     %s [%s]: %s / %s' % (what, acks(v, tag), v.get((tag, 'PULLUP')), v.get((tag, 'PULLDOWN'))))
-    print('   INT1_CONFIG2 read back at the end: %s' % hx(byte_of(v, 'int_rb')))
+    print('   INT1_CONFIG2 put back to its reset value 0x04, read back: %s' % hx(byte_of(v, 'int_rb')))
     print('4. PWR_MGMT0 <- 0x0F [%s], read back %s' % (acks(v, 'pwr_on'), hx(byte_of(v, 'pwr_rb'))))
     fs = byte_of(v, 'ACCEL_CONFIG0')
     for tag in ('d1', 'd2'):

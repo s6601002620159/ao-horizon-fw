@@ -104,7 +104,7 @@ tools/swd.sh h7 flash-bl     # ต้องเห็น "Verified OK"
 3. `lsusb` ต้องเห็น `0483:df11 STM32 BOOTLOADER`
 4. `tools/flash_dfu.sh`
 
-⚠️ ยังไม่เคยพิสูจน์ว่า ROM DFU ของ ST ทำงานกับ oscillator แบบ CMOS ของบอร์ดนี้ (checklist P4-005 = NOT_VERIFIED; ST บอกว่า H7 DFU ใช้ HSI48 แต่ใน forum ยังเถียงกันอยู่)
+✅ ใช้ได้จริงบน Rev A (2026-12-22): ROM DFU ขึ้น `0483:df11` แล้ว flash_dfu.sh เขียน bootloader จนบอร์ดขึ้นเป็น `3185:0038` (dfu-util จบด้วย rc=74 `get_status` หลัง `:leave` ซึ่งเป็นปกติ)
 ถ้าไม่เห็น 0483:df11 → ใช้ทาง A
 
 ---

@@ -397,7 +397,9 @@ def float_test():
     """Drive each IMU input line low, then high, then leave it floating (no pull) and read it at
     about 0, 1 and 2 s. A line that reaches a powered ICM-45686 pad drifts up to 1 (seen on U402
     SCK/SDI, which are proven connected); a line that stays or falls to 0 has nothing on it."""
-    pins = [('%s %s' % (g.split()[0], k), pp[k]) for g, pp in IMUS.items() for k in ('CS', 'SCK', 'SDI')]
+    pins = [('%s %s' % (g.split()[0], k), pp[k]) for g, pp in IMUS.items() for k in ('CS', 'SCK', 'SDI', 'SDO', 'INT1')]
+    # controls: H743 pins whose net has no other pad on the board (same pin types as the IMU lines)
+    pins += [('ctrl PE10', 'E10'), ('ctrl PE9', 'E9'), ('ctrl PC5', 'C5'), ('ctrl PB1', 'B1'), ('ctrl PA8', 'A8')]
     cmds, tags = [], []
     for name, pin in pins:
         for lvl in (0, 1):
@@ -415,7 +417,7 @@ def float_test():
             val[t] = m.group(1) if m else '?'
     print('line left floating after being driven; reads at about 0 s, 1 s, 2 s')
     for name, pin in pins:
-        print('  %-9s (H7 %-3s)  after LOW: %s   after HIGH: %s' % (
+        print('  %-10s (H7 %-3s)  after LOW: %s   after HIGH: %s' % (
             name, pin, ' '.join(val[(name, 0, k)] for k in range(3)), ' '.join(val[(name, 1, k)] for k in range(3))))
 
 

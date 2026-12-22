@@ -27,7 +27,7 @@
 
 - CN602 ใช้ pinout เดียวกับ **Pixhawk Debug Mini** (1 VREF, 2 TX, 3 RX, 4 SWDIO, 5 SWCLK, 6 GND) ดังนั้น
   Holybro "Pixhawk Debug Adapter" + STLINK-V3MINIE เสียบตรงได้ทั้ง SWD และ console ในสายเดียว
-- ⚠️ ST-LINK ที่ติดบน NUCLEO-H753ZI (STLINK-V3E) จะใช้ flash ชิปนอกบอร์ดได้หรือไม่: ข้อมูลใน ST community ขัดกันเอง และผมยังไม่ได้ตรวจกับ UM2407 → **วางแผนใช้ ST-LINK แยกตัวไว้ก่อน** (ถ้ามีแค่ Nucleo บอกผม ผมจะไล่ UM2407 หัวข้อ "Using an external debug tool" ให้)
+- ⚠️ ST-LINK บน NUCLEO-H753ZI (MB1364): UM2407 Rev 6 ตาราง 22 หมายเหตุ 3 บอกว่า PA13/PA14 ต่อตรงกับ SWD ของ STLINK-V3E แยกด้วย jumper ไม่ได้ และ ST ไม่รองรับการใช้ flash บอร์ดอื่น ทางอ้อม (ยังไม่พิสูจน์บนบอร์ดจริง): `tools/nucleo_park.sh park` สั่ง H753 บน Nucleo ให้ปล่อยขา SWD ชั่วคราวใน RAM (ไม่เขียน flash ของ Nucleo, ถอด USB = คืนสภาพ) ถอด JP3 ก่อน แล้วต่อ CN11 ขา 8/19 GND→TP606, ขา 13 SWDIO→TP603, ขา 15 SWCLK→TP604 **ใช้กับ F100 เท่านั้น** (H743 กับ H753 มี DEV_ID 0x450 เหมือนกัน swd.sh แยกไม่ออก H743 ให้ไปทาง DFU)
 - Software บนเครื่องนี้: `openocd 0.12`, `stlink-tools` มีแล้ว, udev rule ของ ST-LINK มีแล้ว, ModemManager ปิดอยู่
   ยังไม่มี `dfu-util` (ใช้เฉพาะทาง B: `sudo apt install dfu-util` ใน terminal จริง)
 

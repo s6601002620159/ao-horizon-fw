@@ -25,6 +25,8 @@ Each line says what I chose, why, and how to change it. ✅ = checked by a tool 
 | D18 | No airframe set (`SYS_AUTOSTART` 0) | Bring-up only checks sensors and IO. The real Model G airframe for this board is a separate step (the gz airframe 4600 is SITL-only). | QGC Airframe |
 | D20 | px4io keeps the stock `ADC_RSSI` feature on PA5, which on this board is the +VSERVO2 rail sense | Only the RSSI field of RC coming through the IO is affected (RC is planned over ELRS MAVLink). Reading it as a rail voltage needs a px4io change (hardware P2-005). Reviewed in `check_pins.py` section 6. | px4iofirmware |
 | D19 | First flash: H743 bootloader over SWD (CN602), app over USB; F100 IO bootloader + px4io together over SWD on the test pads | One path that also tests the oscillators before writing anything (`swd.sh probe`). DFU via B902 is option B (not verified with this oscillator, P4-005). | `docs/BRINGUP_TH.md` |
+| D21 | `BOARD_HAS_STATIC_MANIFEST 1` (2026-12-22) | D17 removed the v6c manifest but put nothing in its place, so `PX4_MFT_HW_SUPPORTED(PX4_MFT_PX4IO)` was 0 and px4io printed "PX4IO Not Supported" on Rev A. The F100 is always fitted. My port bug, found on the first boot. | `ao-horizon/src/board_config.h` |
+| D22 | `CBRK_SUPPLY_CHK 894281` as board default (2026-12-22) | No ADC, so no `system_power` topic; the commander then fails preflight with "system power unavailable" and will not arm. Same default as other PX4 boards with no rail sensing. ⚠️ The 5 V rail is not monitored by PX4 on this board; battery data still comes from the INA228. | `init/rc.board_defaults` |
 
 Open questions for the owner / hardware team:
 1. Which SWD probe is available? (needed for the F100 in any case)

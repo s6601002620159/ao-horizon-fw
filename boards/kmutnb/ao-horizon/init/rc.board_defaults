@@ -10,6 +10,11 @@ param set-default SENS_EN_INA228 1
 param set-default SENS_EN_INA226 0
 param set-default BAT1_SOURCE 0
 
+# No ADC on this board, so no system_power topic (5 V rail sense). Without this the
+# commander reports "Preflight Fail: system power unavailable" and refuses to arm
+# (seen on Rev A 2026-12-22). Battery voltage/current still come from the INA228.
+param set-default CBRK_SUPPLY_CHK 894281
+
 # FMU AUX1-4 (TIM5) drive the tilt servos: 50 Hz until the servo rate is decided
 # (hardware checklist P2-005, servo model still open).
 param set-default PWM_AUX_TIM0 50

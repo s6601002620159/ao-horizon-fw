@@ -22,8 +22,10 @@ tools/flash_dfu.sh             option B: H743 bootloader through the ST ROM DFU 
 tools/nsh.py                   NSH over USB or the CN602 debug UART, bring-up command set, logs/
 tools/mavsh.py                 NSH commands over MAVLink on USB (PX4 running); needs only pymavlink + pyserial
 tools/sensor_test.py           acceptance test of the five on-board sensors: verdict per part, --diagnose, --watch
-tools/fake_board.py            simulated AO-Horizon (real MAVLink + NSH framing) for tests without hardware
-tools/e2e_sim.py               runs the sensor test's command line against fake_board.py, all modes
+tools/sensor_bench.py          window (GTK 3): set zero in QGroundControl's order, test one sensor type at a time -> results.csv + PNG
+tools/sensor_link.py           what the window runs on: calibration commands, readings per chip, statistics, files; has its own command line
+tools/fake_board.py            simulated AO-Horizon (real MAVLink + NSH framing, streams, calibrations) for tests without hardware
+tools/e2e_sim.py               runs the sensor test's and the bench's command lines against fake_board.py, all modes
 tools/bitbang_probe.py         wire-level probe of the sensor buses through `gpio` in NSH (I2C/SPI bit-bang)
 tools/board_scan.py            every usable H743 pin: stuck levels and bridges between neighbours
 tools/net_continuity.py        copper continuity of every net in a kicad_pcb (no KiCad needed)
@@ -37,6 +39,13 @@ Build: `tools/build.sh all && python3 -I tools/check_pins.py`
 Sensor test on any PC: `python -m pip install -r requirements.txt`, plug the board in, `python tools/sensor_test.py`.
 No PX4 tree needed. Run on the real board from Linux. On Windows and macOS the workflow `selftest` runs every mode
 against a simulated board (`tools/e2e_sim.py`); the USB serial driver of those systems is the one part not exercised.
+
+Sensor bench (Linux desktop): `python3 tools/sensor_bench.py --out <folder>`, or `--demo` to try it on the simulated
+board. One page per sensor type in QGroundControl's order (Compass, Gyroscope, Accelerometer, Level Horizon, then
+Barometer): live readings per chip, **Set zero** (the PX4 calibration QGC runs; it writes `CAL_*` / `SENS_BOARD_*_OFF`
+to the board after saving the old values to a file) and **Test** (N seconds -> mean, sigma, error against the real value
+you type in). Every test adds rows to `results.csv` and one figure to `plots/`. Needs python3-gi (GTK 3) and matplotlib.
+The same measurements without a window: `python3 tools/sensor_link.py status | cal <type> | test <type> | turn`.
 
 ## Licences
 

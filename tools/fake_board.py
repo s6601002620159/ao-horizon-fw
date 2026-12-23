@@ -19,8 +19,16 @@ It prints "READY <port>" once it accepts connections. Scenarios:
 
 Answers: listener, uorb top, <driver> status/stop, commander check, dmesg, echo, sleep, ver all,
 reboot, and gpio read/write with every pin floating (no chip answers a bit-banged probe).
+
+For the sensor bench (tools/sensor_link.py, tools/sensor_bench.py) it also behaves like a board lying
+almost flat on a table (class Bench): it streams ATTITUDE, HIGHRES_IMU and SCALED_PRESSURE/2 while a
+ground station sends heartbeats, answers PARAM_REQUEST_READ and SET_MESSAGE_INTERVAL, publishes
+vehicle_imu_status / sensor_combined / vehicle_magnetometer, and runs the four calibrations of
+MAV_CMD_PREFLIGHT_CALIBRATION with the "[cal]" status texts of PX4 v1.16.2 (the six sides complete by
+themselves, a second or so each) and then stores CAL_* / SENS_BOARD_*_OFF the way the real ones do.
+Asking for HIGHRES_IMU at 100 Hz or more makes it turn 90 degrees about +Z (30 deg/s for 3 s).
 """
-import os, select, socket, sys, time
+import math, os, random, select, socket, struct, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -110,10 +118,284 @@ class PtyLink:
         pass
 
 
+G = 9.80665
+SIDES = ('down', 'up', 'front', 'back', 'left', 'right')
+STREAM_ID = {30: 'ATTITUDE', 105: 'HIGHRES_IMU', 29: 'SCALED_PRESSURE', 137: 'SCALED_PRESSURE2'}
+# what the raw chips read, sensor frame (rad/s, m/s2, deg C); device ids as PX4 prints them
+IMU = {'IMU1': dict(gid=2621450, aid=2621458, dev='SPI:1 (0x00)', g=(0.0052, -0.0035, 0.0021), a=(0.05, -0.03, -9.79), temp=36.5),
+       'IMU2': dict(gid=2621482, aid=2621490, dev='SPI:4 (0x00)', g=(-0.0040, 0.0061, -0.0018), a=(-0.11, 0.07, -9.84), temp=37.1)}
+MAG_ID, MAG_RAW, MAG_IRON = 5046282, (0.21, 0.02, -0.36), (0.03, -0.02, 0.01)
+BARO_HPA = {'BARO1': (1008.50, 35.2), 'BARO2': (1008.62, 34.6)}
+
+
+def _dcm(roll, pitch, yaw):
+    cr, sr, cp, sp, cy, sy = math.cos(roll), math.sin(roll), math.cos(pitch), math.sin(pitch), math.cos(yaw), math.sin(yaw)
+    return [[cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy], [cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy],
+            [-sp, sr * cp, cr * cp]]
+
+
+def _mul(M, v):
+    return [sum(M[i][j] * v[j] for j in range(3)) for i in range(3)]
+
+
+def _topic(name, blocks):
+    if not blocks:
+        return 'never published\n'
+    if len(blocks) == 1:
+        return '\nTOPIC: %s\n' % name + sensor_test._block(name, blocks[0])
+    return '\nTOPIC: %s %d instances\n' % (name, len(blocks)) + ''.join(
+        '\nInstance %d:\n' % i + sensor_test._block(name, b) for i, b in enumerate(blocks))
+
+
+def _vec(v):
+    return '[%s]' % ', '.join('%.5f' % x for x in v)
+
+
+class Bench:
+    """The measured world of the simulated board and its calibration state."""
+
+    def __init__(self, scenario):
+        scn = SCENARIOS[scenario]
+        self.absent = set(scn.get('absent', ()))
+        self.mag_raw = scn.get('mag', MAG_RAW)
+        self.rng, self.t0 = random.Random(1), time.time()
+        self.p = {'SENS_BOARD_ROT': 0, 'SENS_BOARD_X_OFF': 0.0, 'SENS_BOARD_Y_OFF': 0.0, 'SENS_BOARD_Z_OFF': 0.0}
+        for i in range(4):
+            for kind, scale in (('GYRO', False), ('ACC', True), ('MAG', True)):
+                self.p['CAL_%s%d_ID' % (kind, i)] = 0
+                for a in 'XYZ':
+                    self.p['CAL_%s%d_%sOFF' % (kind, i, a)] = 0.0
+                    if scale:
+                        self.p['CAL_%s%d_%sSCALE' % (kind, i, a)] = 1.0
+        self.rate = {'ATTITUDE': 50.0, 'HIGHRES_IMU': 50.0, 'SCALED_PRESSURE': 1.0, 'SCALED_PRESSURE2': 1.0}
+        self.due = {k: 0.0 for k in self.rate}
+        self.cal, self.gcs, self.turn0, self.yaw0, self.turned = None, 0.0, None, 75.0, 0.0
+
+    def imus(self):
+        return [k for k in ('IMU1', 'IMU2') if k not in self.absent]
+
+    def noise(self, s):
+        return self.rng.gauss(0.0, s)
+
+    # ---- the readings
+    def level_R(self):
+        return _dcm(math.radians(self.p['SENS_BOARD_X_OFF']), math.radians(self.p['SENS_BOARD_Y_OFF']), 0.0)
+
+    def turn(self, t):
+        """(degrees turned about +Z so far, rate in rad/s now)"""
+        if self.turn0 is None or t < self.turn0:
+            return 0.0, 0.0
+        dt = t - self.turn0
+        return (30.0 * dt, math.radians(30.0)) if dt < 3.0 else (90.0, 0.0)
+
+    def gyro_raw(self, key, t, sigma=0.0006):
+        return [IMU[key]['g'][i] + self.noise(sigma) + (self.turn(t)[1] if i == 2 else 0.0) for i in range(3)]
+
+    def accel_raw(self, key, sigma=0.004):
+        return [IMU[key]['a'][i] + self.noise(sigma) for i in range(3)]
+
+    def slot(self, kind, dev):
+        for i in range(4):
+            if self.p['CAL_%s%d_ID' % (kind, i)] == dev:
+                return i
+        return None
+
+    def corrected(self, kind, dev, raw):
+        """PX4: rotation * ((raw - offset) .* scale)"""
+        i = self.slot(kind, dev)
+        if i is not None:
+            raw = [(raw[j] - self.p['CAL_%s%d_%sOFF' % (kind, i, a)]) * self.p.get('CAL_%s%d_%sSCALE' % (kind, i, a), 1.0)
+                   for j, a in enumerate('XYZ')]
+        return _mul(self.level_R(), raw)
+
+    def attitude(self, t):
+        """Roll and pitch = what the corrected accelerometer of the first IMU says; yaw = 75 deg plus the turn."""
+        ks = self.imus()
+        a = self.corrected('ACC', IMU[ks[0]]['aid'], list(IMU[ks[0]]['a'])) if ks else [0.0, 0.0, -G]
+        if 'MAG' not in self.absent:                    # the yaw follows the corrected compass
+            m = self.corrected('MAG', MAG_ID, list(self.mag_raw))
+            self.yaw0 = math.degrees(math.atan2(-m[1], m[0])) + self.turned
+        return (math.atan2(-a[1], -a[2]) + self.noise(2e-4), math.atan2(a[0], math.hypot(a[1], a[2])) + self.noise(2e-4),
+                math.radians(self.yaw0 + self.turn(t)[0]) + self.noise(3e-4))
+
+    def mag(self):
+        raw = [self.mag_raw[i] + self.noise(0.0015) for i in range(3)]
+        return raw, self.corrected('MAG', MAG_ID, raw)
+
+    # ---- uORB topics through `listener`
+    def listener(self, topic, t):
+        ts = lambda: [('timestamp', '%d (0.004000 seconds ago)' % ((t - self.t0) * 1e6)),
+                      ('timestamp_sample', '%d (120 us before timestamp)' % ((t - self.t0) * 1e6 - 120))]
+        if topic == 'vehicle_imu_status':
+            R, blocks = self.level_R(), []
+            for k in self.imus():
+                d = IMU[k]
+                blocks.append([('timestamp', ts()[0][1]), ('accel_device_id', '%d (Type: 0x28, %s)' % (d['aid'], d['dev'])),
+                               ('gyro_device_id', '%d (Type: 0x28, %s)' % (d['gid'], d['dev'])),
+                               ('accel_clipping', '[0, 0, 0]'), ('gyro_clipping', '[0, 0, 0]'), ('accel_error_count', '0'), ('gyro_error_count', '0'),
+                               ('accel_rate_hz', '800.00000'), ('gyro_rate_hz', '800.00000'), ('accel_raw_rate_hz', '6400.00000'),
+                               ('gyro_raw_rate_hz', '6400.00000'), ('accel_vibration_metric', '0.01200'), ('gyro_vibration_metric', '0.00080'),
+                               ('delta_angle_coning_metric', '0.00000'),
+                               ('mean_accel', _vec(_mul(R, self.accel_raw(k, 0.0006)))), ('mean_gyro', _vec(_mul(R, self.gyro_raw(k, t, 0.00003)))),
+                               ('var_accel', '[0.00020, 0.00019, 0.00024]'), ('var_gyro', '[0.00000, 0.00000, 0.00000]'),
+                               ('temperature_accel', '%.5f' % d['temp']), ('temperature_gyro', '%.5f' % d['temp'])])
+            return _topic(topic, blocks)
+        if topic == 'sensor_combined':
+            ks = self.imus()
+            if not ks:
+                return 'never published\n'
+            d = IMU[ks[0]]
+            return _topic(topic, [[('timestamp', ts()[0][1]), ('gyro_rad', _vec(self.corrected('GYRO', d['gid'], self.gyro_raw(ks[0], t)))),
+                                   ('gyro_integral_dt', '5000'), ('accelerometer_timestamp_relative', '0'),
+                                   ('accelerometer_m_s2', _vec(self.corrected('ACC', d['aid'], self.accel_raw(ks[0])))),
+                                   ('accelerometer_integral_dt', '5000'), ('accelerometer_clipping', '0'), ('gyro_clipping', '0'),
+                                   ('accel_calibration_count', '0'), ('gyro_calibration_count', '0')]])
+        if topic == 'vehicle_magnetometer':
+            if 'MAG' in self.absent:
+                return 'never published\n'
+            return _topic(topic, [ts() + [('device_id', '%d (Type: 0x06, I2C:2 (0x0C))' % MAG_ID), ('magnetometer_ga', _vec(self.mag()[1])),
+                                         ('calibration_count', '0')]])
+        return None
+
+    def param_show(self, pattern):
+        names = sorted(n for n in self.p if n.startswith(pattern.rstrip('*')) or n == pattern)
+        lines = ['x + %s [%d,%d] : %s' % (n, i, i, ('%d' if isinstance(self.p[n], int) else '%.4f') % self.p[n]) for i, n in enumerate(names)]
+        return 'Symbols: x = used, + = saved, * = unsaved\n' + '\n'.join(lines) + '\n\n %d/%d parameters used.\n' % (len(names), len(self.p))
+
+    # ---- MAVLink
+    def message(self, m, board, now):
+        ty = m.get_type()
+        if ty == 'HEARTBEAT':
+            self.gcs = now
+        elif ty == 'PARAM_REQUEST_READ':
+            name = m.param_id if isinstance(m.param_id, str) else m.param_id.decode()
+            if name in self.p:
+                v = self.p[name]
+                if isinstance(v, int):
+                    board.mav.param_value_send(name.encode(), struct.unpack('<f', struct.pack('<i', v))[0], ML.MAV_PARAM_TYPE_INT32, len(self.p), 0)
+                else:
+                    board.mav.param_value_send(name.encode(), float(v), ML.MAV_PARAM_TYPE_REAL32, len(self.p), 0)
+        elif ty == 'COMMAND_LONG' and m.command == ML.MAV_CMD_SET_MESSAGE_INTERVAL:
+            name = STREAM_ID.get(int(m.param1 + 0.5))
+            if name and m.param2 > 0:
+                self.rate[name] = 1e6 / m.param2
+                if name == 'HIGHRES_IMU' and self.rate[name] >= 100.0:          # a rotation test begins: turn the board
+                    self.turned += self.turn(now)[0]
+                    self.yaw0 += self.turn(now)[0]
+                    self.turn0 = now + 0.5
+            board.mav.command_ack_send(m.command, ML.MAV_RESULT_ACCEPTED if name else ML.MAV_RESULT_FAILED)
+        elif ty == 'COMMAND_LONG' and m.command == ML.MAV_CMD_PREFLIGHT_CALIBRATION:
+            p = [int(x) for x in (m.param1, m.param2, m.param3, m.param4, m.param5, m.param6, m.param7)]
+            kind = 'gyro' if p[0] == 1 else 'mag' if p[1] == 1 else 'accel' if p[4] == 1 else 'level' if p[4] == 2 else None
+            if self.cal is not None:
+                board.mav.command_ack_send(m.command, ML.MAV_RESULT_TEMPORARILY_REJECTED)    # the worker is busy
+                if not any(p[:6]):
+                    self.cal = dict(kind=self.cal['kind'], seq=[(now, '[cal] calibration cancelled')], ok=False)
+            elif kind is None:
+                board.mav.command_ack_send(m.command, ML.MAV_RESULT_ACCEPTED if not any(p) else ML.MAV_RESULT_UNSUPPORTED)
+            else:
+                board.mav.command_ack_send(m.command, ML.MAV_RESULT_ACCEPTED)
+                self.start_cal(kind, now)
+
+    def start_cal(self, kind, now):
+        seq, t = [], now
+
+        def say(dt, text):
+            nonlocal t
+            t += dt
+            seq.append((t, text))
+        say(0.05, '[cal] calibration started: 2 %s' % kind)
+        missing = {'mag': 'No mags found', 'gyro': 'No gyros found', 'accel': '[cal] calibration failed: reading sensor',
+                   'level': 'attitude estimator not running - check system boot'}[kind]
+        ok = ('MAG' not in self.absent) if kind == 'mag' else bool(self.imus())
+        if not ok:
+            say(0.2, missing)
+            say(0.05, '[cal] calibration failed: %s' % kind)
+        elif kind in ('gyro', 'level'):
+            for pr in (0, 20, 40, 60, 80, 100):
+                say(0.3 if kind == 'gyro' else 0.15, '[cal] progress <%d>' % pr)
+            say(0.05, '[cal] calibration done: %s' % kind)
+        else:
+            for n, side in enumerate(SIDES):
+                say(0.1, '[cal] pending:' + ''.join(' ' + s for s in SIDES[n:]))
+                say(0.02, '[cal] hold vehicle still on a pending side')
+                say(0.3, '[cal] %s orientation detected' % side)
+                if kind == 'mag':
+                    say(0.02, '[cal] Rotate vehicle')
+                    say(0.3, '[cal] progress <%d>' % (100 * n // 6 + 8))
+                else:
+                    say(0.02, '[cal] Hold still, measuring %s side' % side)
+                    say(0.3, '[cal] %s side result: [%.3f %.3f %.3f]' % ((side,) + tuple(IMU[self.imus()[0]]['a'])))
+                    say(0.02, '[cal] progress <%d>' % (17 * (n + 1)))
+                say(0.05, '[cal] %s side done, rotate to a different side' % side)
+            say(0.02, '[cal] progress <100>')
+            say(0.05, '[cal] calibration done: %s' % kind)
+        self.cal = dict(kind=kind, seq=seq, ok=ok)
+
+    def store(self, kind):
+        if kind in ('gyro', 'accel'):
+            for i, k in enumerate(self.imus()):
+                d = IMU[k]
+                if kind == 'gyro':
+                    self.p['CAL_GYRO%d_ID' % i] = d['gid']
+                    for j, a in enumerate('XYZ'):
+                        self.p['CAL_GYRO%d_%sOFF' % (i, a)] = d['g'][j]
+                else:
+                    self.p['CAL_ACC%d_ID' % i] = d['aid']
+                    # the board really is a little off level: (0.03, -0.02) m/s2 is tilt, the rest is sensor offset
+                    self.p.update({'CAL_ACC%d_XOFF' % i: d['a'][0] - 0.03, 'CAL_ACC%d_YOFF' % i: d['a'][1] + 0.02, 'CAL_ACC%d_ZOFF' % i: 0.0,
+                                   'CAL_ACC%d_ZSCALE' % i: G / abs(d['a'][2])})
+        elif kind == 'mag':
+            self.p['CAL_MAG0_ID'] = MAG_ID
+            for j, a in enumerate('XYZ'):
+                self.p['CAL_MAG0_%sOFF' % a] = MAG_IRON[j]
+            self.p.update({'CAL_MAG0_XSCALE': 1.01, 'CAL_MAG0_YSCALE': 0.99})      # the six-side fit also finds a scale
+        else:                                           # level: the attitude without the old adjustment becomes the adjustment
+            self.p['SENS_BOARD_X_OFF'] = self.p['SENS_BOARD_Y_OFF'] = 0.0
+            roll, pitch, _ = self.attitude(time.time())
+            self.p['SENS_BOARD_X_OFF'], self.p['SENS_BOARD_Y_OFF'] = math.degrees(roll), math.degrees(pitch)
+
+    def step(self, board, now):
+        if self.cal is not None:
+            while self.cal['seq'] and self.cal['seq'][0][0] <= now:
+                text = self.cal['seq'].pop(0)[1]
+                if text.startswith('[cal] calibration done'):
+                    self.store(self.cal['kind'])
+                board.mav.statustext_send(ML.MAV_SEVERITY_INFO, text.encode()[:50])
+            if not self.cal['seq']:
+                self.cal = None
+        if now - self.gcs > 3.0:                        # nobody listens: do not fill the port
+            return
+        boot = lambda t: int((t - self.t0) * 1000)
+        baros = [k for k in ('BARO1', 'BARO2') if k not in self.absent]
+        for name, hz in self.rate.items():
+            if now - self.due[name] > 0.3:
+                self.due[name] = now
+            while self.due[name] <= now:
+                t = self.due[name]
+                self.due[name] += 1.0 / hz
+                if name == 'ATTITUDE' and self.imus():
+                    roll, pitch, yaw = self.attitude(t)
+                    board.mav.attitude_send(boot(t), roll, pitch, math.atan2(math.sin(yaw), math.cos(yaw)), 0.0, 0.0, self.turn(t)[1])
+                elif name == 'HIGHRES_IMU' and self.imus():
+                    d = IMU[self.imus()[0]]
+                    a, g = self.corrected('ACC', d['aid'], self.accel_raw(self.imus()[0])), self.corrected('GYRO', d['gid'], self.gyro_raw(self.imus()[0], t))
+                    mg = self.mag()[1]
+                    board.mav.highres_imu_send(int((t - self.t0) * 1e6), a[0], a[1], a[2], g[0], g[1], g[2], mg[0], mg[1], mg[2],
+                                               BARO_HPA['BARO1'][0], 0.0, 40.0, 30.0, 0xFFFF)
+                elif name.startswith('SCALED_PRESSURE'):
+                    i = 0 if name == 'SCALED_PRESSURE' else 1
+                    if i < len(baros):
+                        hpa, temp = BARO_HPA[baros[i]]
+                        send = board.mav.scaled_pressure_send if i == 0 else board.mav.scaled_pressure2_send
+                        send(boot(t), hpa + self.noise(0.015), 0.0, int(temp * 100))
+
+
 class Board:
     def __init__(self, link, scenario):
         self.link, self.scenario = link, scenario
         self.px4 = sensor_test._fake(SCENARIOS[scenario])
+        self.bench = Bench(scenario)
         self.out = bytearray()
         self.mav = ML.MAVLink(self, srcSystem=1, srcComponent=1)
         self.mav.robust_parsing = True
@@ -150,6 +432,12 @@ class Board:
             return 'HW arch: KMUTNB_AO_HORIZON\nPX4 version: simulated by tools/fake_board.py\n'
         if words[-1] == 'stop':
             return ''
+        if words[0] == 'listener' and len(words) == 2:
+            text = self.bench.listener(words[1], time.time())
+            if text is not None:
+                return text
+        if words[0] == 'param' and len(words) >= 3 and words[1] == 'show':
+            return self.bench.param_show(words[-1])
         if words[0] in ('listener', 'uorb', 'commander', 'dmesg') or words[-1] == 'status':
             text = self.px4([cmd])[0][1]
             return text[len(cmd) + 1:text.rindex('nsh>')]
@@ -161,6 +449,7 @@ class Board:
         if cmd == 'reboot':                    # the board vanishes, then comes back with a fresh shell
             self.link.drop()
             self.quiet_until, self.greeted, self.inbuf = time.time() + 2.0, False, ''
+            self.bench.gcs, self.bench.cal = 0.0, None
             return
         self.say(cmd + '\n' + self.answer(cmd) + PROMPT)
 
@@ -174,7 +463,10 @@ class Board:
                 self.mav.heartbeat_send(ML.MAV_TYPE_QUADROTOR, ML.MAV_AUTOPILOT_PX4, 0, 0, ML.MAV_STATE_STANDBY)
                 self.last_hb = now
             for m in (self.mav.parse_buffer(data) or []) if data else []:
-                if m.get_type() != 'SERIAL_CONTROL' or m.device != 10 or m.count == 0:
+                if m.get_type() != 'SERIAL_CONTROL':
+                    self.bench.message(m, self, now)
+                    continue
+                if m.device != 10 or m.count == 0:
                     continue
                 if not self.greeted:
                     self.say(BANNER)
@@ -183,6 +475,7 @@ class Board:
                 while '\n' in self.inbuf:
                     cmd, self.inbuf = self.inbuf.split('\n', 1)
                     self.line(cmd.strip())
+            self.bench.step(self, now)
             if self.out:
                 self.link.write(bytes(self.out))
                 del self.out[:]

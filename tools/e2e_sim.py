@@ -79,6 +79,80 @@ def verdicts(out):
     return ' '.join('%s=%s' % (k, part(out, k)) for k in ('IMU1', 'IMU2', 'BARO1', 'BARO2', 'MAG'))
 
 
+def mean_of(out, chip, qty):
+    """The mean column of one row in a sensor_link.py test report."""
+    for line in out.split('\n'):
+        w = line.split()
+        if len(w) >= 4 and w[0] == chip and w[1] == qty:
+            try:
+                return float(w[3])
+            except ValueError:
+                pass
+    return float('nan')
+
+
+def near(name, got, want, tol):
+    ok = abs(got - want) <= tol                       # False for nan as well
+    results.append(ok)
+    print('%-4s %-46s %s (expected %s +/- %s)' % ('ok' if ok else 'BAD', name, got, want, tol), flush=True)
+
+
+def bench_cases():
+    """The sensor bench backend (tools/sensor_link.py) from its command line, against numbers the
+    simulated board is known to produce (fake_board.py: IMU, BARO_HPA, the 90 degree turn)."""
+    import shutil, tempfile
+    out = tempfile.mkdtemp(prefix='bench_e2e_')
+    o = ['--out', out]
+    try:
+        with Fake('healthy') as f:
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: status of a healthy board', c, t, s, 0, ['set zero stored: mag=no  gyro=no  accel=no  level=no  baro=no'], ['NOT SEEN'])
+            c, t, s = tool('sensor_link.py', ['test', 'gyro', '--secs', '3', '--qty', 'x', '--ref', '0', '--cond', 'before'] + o, f.port)
+            check('bench: gyro test before set zero', c, t, s, 0, ['saved:'])
+            near('       IMU1 zero-rate x = raw bias 0.0052 rad/s', mean_of(t, 'IMU1', 'x'), 0.29794, 0.002)
+            near('       IMU2 zero-rate x = raw bias -0.0040 rad/s', mean_of(t, 'IMU2', 'x'), -0.22918, 0.002)
+            c, t, s = tool('sensor_link.py', ['cal', 'gyro'] + o, f.port)
+            check('bench: set zero gyro', c, t, s, 0, ['done:', 'CAL_GYRO0_XOFF: 0 -> 0.0052', 'CAL_GYRO1_ZOFF: 0 -> -0.0018', 'old values saved'])
+            c, t, s = tool('sensor_link.py', ['test', 'gyro', '--secs', '3', '--qty', 'x', '--ref', '0', '--cond', 'after'] + o, f.port)
+            near('       IMU1 zero-rate x after set zero', mean_of(t, 'IMU1', 'x'), 0.0, 0.002)
+            near('       IMU1 raw x is still the bias', mean_of(t, 'IMU1', 'raw_x'), 0.29794, 0.002)
+            for kind in ('mag', 'accel', 'level'):
+                c, t, s = tool('sensor_link.py', ['cal', kind] + o, f.port)
+                check('bench: set zero %s' % kind, c, t, s, 0, ['done:'], ['failed:'])
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: the board now holds all four', c, t, s, 0, ['mag=stored  gyro=stored  accel=stored  level=stored'])
+            c, t, s = tool('sensor_link.py', ['test', 'accel', '--secs', '3', '--qty', 'roll', '--ref', '0'] + o, f.port)
+            near('       accel |a| is one g after set zero', mean_of(t, 'IMU1', 'norm'), 9.80671, 0.002)
+            near('       accel roll is level after set zero', mean_of(t, 'IMU2', 'roll'), 0.0, 0.05)
+            c, t, s = tool('sensor_link.py', ['test', 'baro', '--secs', '3', '--qty', 'p', '--ref', '1008.5'] + o, f.port)
+            near('       BARO1 pressure', mean_of(t, 'BARO1', 'p'), 1008.50, 0.02)
+            near('       BARO2 pressure', mean_of(t, 'BARO2', 'p'), 1008.62, 0.02)
+            near('       BARO1 - BARO2', mean_of(t, 'DIFF', 'dp'), -12.0, 3.0)
+            c, t, s = tool('sensor_link.py', ['turn', '--secs', '5', '--qty', 'angle_z', '--ref', '90'] + o, f.port)
+            check('bench: rotation test', c, t, s, 0, ['saved:'])
+            near('       a 90 degree turn, gyro integrated', mean_of(t, 'PX4', 'angle_z'), 90.0, 0.5)
+            near('       the same turn, EKF yaw', mean_of(t, 'EKF', 'd_yaw'), 90.0, 0.5)
+        rows = open(os.path.join(out, 'results.csv'), encoding='utf-8-sig').read().split('\n')
+        ok = rows[0].startswith('time,test_no,sensor,chip,quantity') and len(rows) > 40 and len([n for n in os.listdir(out) if n.startswith('params_backup_')]) >= 1
+        try:
+            import matplotlib  # noqa: F401
+            ok &= len(os.listdir(os.path.join(out, 'plots'))) == 5
+        except ImportError:
+            print('     (matplotlib is not installed here: no PNG files expected)')
+        results.append(ok)
+        print('%-4s %-46s %d lines in results.csv' % ('ok' if ok else 'BAD', 'bench: result files', len(rows)), flush=True)
+        with Fake('blank') as f:
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: status of a blank board', c, t, s, 0, ['NOT SEEN'], [' seen '])
+            c, t, s = tool('sensor_link.py', ['cal', 'gyro'] + o, f.port)
+            check('bench: set zero fails without a gyro', c, t, s, 1, ['failed:'], ['done:'])
+        with Fake('mute') as f:
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: board that never answers', c, t, s, 1)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
 def main():
     print('platform %s, python %s' % (sys.platform, sys.version.split()[0]), flush=True)
 
@@ -127,6 +201,8 @@ def main():
     with Fake('mute') as f:
         c, o, s = tool('sensor_test.py', [], f.port)
         check('board that never answers', c, o, s, 1, ['does not answer (no MAVLink heartbeat in 15 s)'])
+
+    bench_cases()
 
     c, o, s = tool('sensor_test.py', [], 'tcp:127.0.0.1:9')            # nothing listens there
     check('port that cannot be opened', c, o, s, 1, ['Cannot open tcp:127.0.0.1:9'])

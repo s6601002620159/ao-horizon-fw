@@ -49,11 +49,23 @@ HOWTO = {'mag': 'จับบอร์ดทีละท่าให้ครบ
          'gps': 'GPS ไม่มีขั้น set zero ปุ่มนี้ตั้งจุดอ้างอิงตำแหน่งในโปรแกรม (ค่าเฉลี่ย 5 วินาทีล่าสุด ไม่เขียนลงบอร์ด) ใช้วัดระยะที่ย้ายเสาอากาศ ต้องอยู่กลางแจ้ง',
          'range': 'ไม่มีขั้น set zero: หัน lidar ให้ตั้งฉากกับผนังหรือพื้น วัดระยะจริงด้วยตลับเมตร แล้วกรอกในช่อง ค่าจริง',
          'power': 'ไม่มีขั้น set zero: วัดแรงดันจริงที่ขั้วแบตด้วยมัลติมิเตอร์ (และกระแสด้วย clamp meter ถ้ามี) แล้วกรอกในช่อง ค่าจริง'}
+# the same steps as pictures, and the one picture for "what to do now"
+HOW_ICON = {'mag': '👉 วางตามรูป   →   ✋ นิ่ง   →   🔄 หมุน   →   ✅      ทำให้ครบ 6 รูป',
+            'accel': '👉 วางตามรูป   →   ✋ นิ่ง   →   ✅      ทำให้ครบ 6 รูป',
+            'gyro': '✋ วางนิ่งบนโต๊ะ   →   ✅', 'level': '✋ วางราบบนโต๊ะที่ได้ระดับ   →   ✅',
+            'airspeed': '🤚 บังลมที่ pitot   →   💨 เป่าเข้าด้านหน้า   →   ✅',
+            'baro': '📍 กดปุ่มเมื่อบอร์ดอยู่ที่ความสูงอ้างอิง', 'gps': '📍 กดปุ่มเมื่อเสาอากาศอยู่ที่จุดอ้างอิง',
+            'range': '📏 วัดระยะจริงด้วยตลับเมตร   →   กรอก "ค่าจริง"   →   Test',
+            'power': '🔋 วัดแรงดันจริงด้วยมัลติมิเตอร์   →   กรอก "ค่าจริง"   →   Test'}
+STICKER = {'wait': ('⏳', 'รอสักครู่'), 'pose': ('👉', 'วางบอร์ดตามรูปที่มีเส้นประ'), 'still': ('✋', 'นิ่ง'), 'rotate': ('🔄', 'หมุนรอบแกนตั้ง'),
+           'cover': ('🤚', 'บังลมที่ pitot'), 'blow': ('💨', 'เป่าเข้าด้านหน้า pitot'), 'done': ('✅', 'เสร็จ'), 'fail': ('❌', 'ไม่สำเร็จ')}
 X_COL, Y_COL, Z_COL, V_COL = (0.925, 0.275, 0.278), (0.0, 0.541, 0.090), (0.145, 0.490, 0.878), (0.416, 0.298, 0.886)
 CSS = b"""
 .title { font-size: 17pt; font-weight: 700; }
 .value { font-family: monospace; font-size: 12pt; }
 .hint { font-size: 13pt; font-weight: 600; }
+.sticker { font-size: 26pt; font-weight: 700; }
+.how { font-size: 13pt; }
 .dim { opacity: 0.65; }
 .done { color: #008a17; font-weight: 600; }
 .now { font-weight: 700; }
@@ -108,11 +120,14 @@ class View3D(Gtk.DrawingArea):
     AZ, EL = -0.42, 0.52                                     # camera: turned 24 degrees, raised 30 degrees
     HX, HY, HZ = 1.0, 0.95, 0.07                            # half size of the board: nose, right, down
 
-    def __init__(self):
+    def __init__(self, size=(350, 330), labels=True):
         super().__init__()
-        self.scene = None
-        self.set_size_request(350, 330)
+        self.scene, self.labels = None, labels
+        self.set_size_request(*size)
         self.connect('draw', self.on_draw)
+
+    def overlay(self, cr, w, h):
+        pass
 
     def set_scene(self, scene):
         self.scene = scene
@@ -151,7 +166,8 @@ class View3D(Gtk.DrawingArea):
             ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
             self.path(cr, [b, (b[0] - 9 * ux + 4 * uy, b[1] - 9 * uy - 4 * ux), (b[0] - 9 * ux - 4 * uy, b[1] - 9 * uy + 4 * ux)], True)
             cr.fill()
-        self.text(cr, b[0] + 5, b[1] - 8, name, rgb, 9, True)
+        if name:
+            self.text(cr, b[0] + 5, b[1] - 8, name, rgb, 9, True)
 
     def on_draw(self, _w, cr):
         w, h, sc = self.get_allocated_width(), self.get_allocated_height(), self.scene
@@ -175,11 +191,14 @@ class View3D(Gtk.DrawingArea):
                     cr.stroke()
         half(False)
         nt = self.project((2.2, 0.0, 0.0), w, h)
-        self.text(cr, nt[0] - 5, nt[1] - 8, 'N', (0.4, 0.4, 0.4), 10, True)
+        if self.labels:
+            self.text(cr, nt[0] - 5, nt[1] - 8, 'N', (0.4, 0.4, 0.4), 10, True)
         # arrows: those pointing away from the viewer first (the board then hides their near end)
         arrows = []
-        if R:
+        if R and self.labels:
             arrows = [(sl.mv(R, (1.75, 0, 0)), X_COL, 'X หัว'), (sl.mv(R, (0, 1.6, 0)), Y_COL, 'Y ขวา'), (sl.mv(R, (0, 0, 1.25)), Z_COL, 'Z ล่าง')]
+        elif R:                                             # a small picture: nose (red) and right edge (green), no names
+            arrows = [(sl.mv(R, (1.9, 0, 0)), X_COL, ''), (sl.mv(R, (0, 1.75, 0)), Y_COL, '')]
         for tip, rgb, name in arrows:
             if self.project(tip, w, h)[2] <= 0:
                 self.arrow(cr, w, h, tip, rgb, name)
@@ -232,12 +251,67 @@ class View3D(Gtk.DrawingArea):
             self.path(cr, [self.project(sl.mv(G, q), w, h) for q in ((0, 0, z), (1.45, 0, z))])
             cr.stroke()
             cr.set_dash([])
-        self.text(cr, 8, 6, 'ทึบ: %s' % sc['src'] if R else '', (0.1, 0.1, 0.1), 9, True)
-        if G:
-            self.text(cr, 8, 22, 'เส้นประ: %s' % sc['ghost_src'], (0.3, 0.3, 0.3), 9)
-        for i, line in enumerate(sc['lines'][-4:]):
-            self.text(cr, 8, h - 16 * (len(sc['lines'][-4:]) - i) - 4, line, (0.15, 0.15, 0.15), 9)
+        if self.labels:
+            self.text(cr, 8, 6, 'ทึบ: %s' % sc['src'] if R else '', (0.1, 0.1, 0.1), 9, True)
+            if G:
+                self.text(cr, 8, 22, 'เส้นประ: %s' % sc['ghost_src'], (0.3, 0.3, 0.3), 9)
+            for i, line in enumerate(sc['lines'][-4:]):
+                self.text(cr, 8, h - 16 * (len(sc['lines'][-4:]) - i) - 4, line, (0.15, 0.15, 0.15), 9)
+        self.overlay(cr, w, h)
         return False
+
+
+class PoseTile(View3D):
+    """One of the six calibration poses as a picture, with its state drawn on it instead of written:
+    green frame and tick = done, blue frame = the pose PX4 is measuring (with a turning arrow while the
+    compass wants the board turned), dashed blue = do this one next, orange = the board is in this pose now."""
+    POSE = {'down': (0, 0, -1), 'up': (0, 0, 1), 'front': (-1, 0, 0), 'back': (1, 0, 0), 'left': (0, 1, 0), 'right': (0, -1, 0)}
+    SHORT = {'down': 'ราบ', 'up': 'คว่ำ', 'front': 'หัวลง', 'back': 'หัวขึ้น', 'left': 'ซ้ายลง', 'right': 'ขวาลง'}
+    GREEN, BLUE, ORANGE = (0.0, 0.541, 0.090), (0.145, 0.490, 0.878), (0.957, 0.447, 0.188)
+
+    def __init__(self, side):
+        super().__init__(size=(150, 118), labels=False)
+        self.scene = dict(R=sl.from_gravity([c * sl.G for c in self.POSE[side]]), src='', ghost=None, ghost_src='', vec=None, lines=[])
+        self.side, self.state = side, {}
+
+    def set_state(self, **kw):
+        if kw != self.state:
+            self.state = kw
+            self.queue_draw()
+
+    def overlay(self, cr, w, h):
+        s = self.state
+        rgb, width, dash = ((self.GREEN, 5, None) if s.get('done') else (self.BLUE, 5, None) if s.get('current') else
+                            (self.BLUE, 2.5, [7, 5]) if s.get('next') else (self.ORANGE, 3, None) if s.get('here') else ((0.82, 0.82, 0.82), 1, None))
+        cr.set_source_rgb(*rgb)
+        cr.set_line_width(width)
+        cr.set_dash(dash or [])
+        cr.rectangle(width / 2, width / 2, w - width, h - width)
+        cr.stroke()
+        cr.set_dash([])
+        if s.get('rotate'):                                 # turn the board about the vertical: an arrow along the horizon ring
+            arc = [self.project((2.25 * math.cos(a), 2.25 * math.sin(a), 0.0), w, h) for a in [math.radians(200 + 5 * i) for i in range(45)]]
+            cr.set_source_rgb(*self.BLUE)
+            cr.set_line_width(4)
+            self.path(cr, arc)
+            cr.stroke()
+            (x1, y1, _), (x0, y0, _) = arc[-1], arc[-4]
+            d = math.hypot(x1 - x0, y1 - y0) or 1.0
+            ux, uy = (x1 - x0) / d, (y1 - y0) / d
+            self.path(cr, [(x1 + 9 * ux, y1 + 9 * uy), (x1 - 7 * uy, y1 + 7 * ux), (x1 + 7 * uy, y1 - 7 * ux)], True)
+            cr.fill()
+        if s.get('done'):                                   # a tick in a green disc
+            cr.set_source_rgb(*self.GREEN)
+            cr.arc(w - 22, 22, 14, 0, 2 * math.pi)
+            cr.fill()
+            cr.set_source_rgb(1, 1, 1)
+            cr.set_line_width(3.5)
+            self.path(cr, [(w - 29, 22), (w - 24, 28), (w - 15, 16)])
+            cr.stroke()
+        elif s.get('here'):                                 # the board is in this pose now
+            cr.set_source_rgb(*self.ORANGE)
+            cr.arc(16, 16, 7, 0, 2 * math.pi)
+            cr.fill()
 
 
 class Page:
@@ -284,19 +358,27 @@ class Page:
             self.room.set_value(30.0)
             row.pack_start(self.room, False, False, 0)
         z.pack_start(row, False, False, 0)
-        z.pack_start(label(HOWTO[page], 'dim', wrap=True), False, False, 0)
-        self.hint = label('', 'hint', wrap=True)
-        z.pack_start(self.hint, False, False, 0)
+        how = label(HOW_ICON[page], 'how', wrap=True)       # the steps as pictures; the sentence is the tooltip
+        how.set_tooltip_text(HOWTO[page])
+        z.pack_start(how, False, False, 0)
+        self.sticker = label('', 'sticker')                 # what to do now: one picture and a word
+        z.pack_start(self.sticker, False, False, 0)
         self.bar = Gtk.ProgressBar()
         self.sides = {}
         if page in sl.CAL:
             z.pack_start(self.bar, False, False, 0)
         if page in ('mag', 'accel'):
-            g = Gtk.Grid(column_spacing=30, row_spacing=2)
+            g = Gtk.Grid(column_spacing=10, row_spacing=4)
             for i, s in enumerate(sl.SIDES):
-                self.sides[s] = label('○ ' + sl.SIDE_TH[s])
-                g.attach(self.sides[s], i % 3, i // 3, 1, 1)
+                self.sides[s] = PoseTile(s)
+                g.attach(self.sides[s], i % 3, 2 * (i // 3), 1, 1)
+                g.attach(label(PoseTile.SHORT[s], 'dim', 0.5), i % 3, 2 * (i // 3) + 1, 1, 1)
             z.pack_start(g, False, False, 0)
+            z.pack_start(label('กรอบเขียว ✔ = เสร็จ    กรอบน้ำเงิน = กำลังวัดท่านี้    เส้นประ = ทำท่านี้ต่อ    จุดส้ม = บอร์ดอยู่ท่านี้ตอนนี้\n'
+                               'ลูกศรแดง = หัวบอร์ด (ลูกศรบนบอร์ด)    ลูกศรเขียว = ขอบขวา    หน้าเขียว = ด้าน top    หน้าเข้มมีกากบาท = ด้านล่าง', 'dim', wrap=True),
+                         False, False, 0)
+        self.hint = label('', 'dim', wrap=True)             # the detail in words, small
+        z.pack_start(self.hint, False, False, 0)
         self.changed = label('', 'dim', wrap=True)
         self.changed.set_selectable(True)
         z.pack_start(self.changed, False, False, 0)
@@ -408,15 +490,18 @@ class Page:
             self.turn_btn.set_sensitive(bool(chips) and not busy and self.test is None and not self.saving)
         if self.page == 'baro':
             link.room_c = self.room.get_value()
+        phase = sl.cal_phase(c) if mine else None
+        here = link.pose_now() if self.sides else None
+        nxt = next((s for s in sl.SIDES if s not in c['done']), None) if mine and busy else None
+        for s, w in self.sides.items():
+            done = mine and s in c['done']
+            cur = mine and busy and s == c.get('side')
+            w.set_state(done=done, current=cur, rotate=cur and phase == 'rotate', here=s == here,
+                        next=mine and busy and not c.get('side') and s == (here if here and here not in c['done'] else nxt))
         if mine:
+            self.sticker.set_text('%s  %s' % STICKER[phase])
             self.hint.set_text(c['msg'])
             self.bar.set_fraction(c['progress'] / 100.0)
-            for s, w in self.sides.items():
-                ctx = w.get_style_context()
-                done, cur = s in c['done'], s == c.get('side')
-                w.set_text(('✔ ' if done else '➜ ' if cur else '○ ') + sl.SIDE_TH[s])
-                for name, on in (('done', done), ('now', cur and not done)):
-                    (ctx.add_class if on else ctx.remove_class)(name)
             if 'changed' in c:
                 self.changed.set_text('parameter ที่เปลี่ยน (%d): %s%s' % (len(c['changed']), '   '.join(c['changed'][:12]),
                                                                     '   (ค่าเดิมสำรองไว้ที่ %s)' % os.path.basename(self.app.session.backup or '')))
@@ -776,6 +861,10 @@ class App:
                 self.snap(p)
                 continue
             page.on_zero(ask=False)
+            if p in ('mag', 'accel'):
+                t0 = time.time()
+                yield lambda t0=t0: time.time() - t0 > 2.4
+                self.snap('%s_mid' % p)
             yield wait(lambda: p not in sl.CAL or (self.link.calstate['state'] not in ('prepare', 'sent', 'running') and 'changed' in self.link.calstate))
             if p in ('mag', 'accel'):
                 self.snap('%s_zero' % p)

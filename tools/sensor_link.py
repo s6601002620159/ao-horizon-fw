@@ -253,6 +253,21 @@ def cal_event(text):
     return ('info', t[5:].strip()) if t.startswith('[cal]') else ('text', t)
 
 
+def cal_phase(c):
+    """Where a calibration stands, as one word a picture can show: wait, pose (put the board as one of the
+    six pictures), still, rotate, cover (the pitot), blow, done, fail."""
+    if c['state'] in ('done', 'failed'):
+        return 'done' if c['state'] == 'done' else 'fail'
+    if c['state'] != 'running':
+        return 'wait'
+    if c['page'] in ('gyro', 'level'):
+        return 'still'
+    if c['page'] == 'airspeed':
+        return 'blow' if c.get('blow') else 'cover'
+    last = c.get('last')
+    return 'rotate' if last == 'rotate' else 'still' if last in ('detected', 'measuring', 'side_result') else 'pose'
+
+
 def fail_th(reason):
     for key, th in FAIL_TH:
         if key.lower() in reason.lower():
@@ -735,6 +750,10 @@ class Link:
         c['t_last'] = t
         c['log'].append(text)
         page = c['page']
+        if kind in ('started', 'pending', 'detected', 'measuring', 'rotate', 'side_done', 'hold', 'side_result'):
+            c['last'] = kind                                # what the pictures of the window go by (cal_phase)
+        if kind == 'info' and v and any(k in v for k in ('Blow into', 'Create air pressure', 'Positive pressure')):
+            c['blow'] = True
         if kind == 'started':
             c.update(state='running', msg={'mag': 'จับบอร์ดในท่าใดท่าหนึ่งให้นิ่ง แล้วรอคำสั่งถัดไป',
                                            'gyro': 'วางบอร์ดนิ่ง ห้ามแตะ', 'accel': 'วางบอร์ดนิ่งทีละท่า ให้ครบ 6 ท่า',
@@ -1069,6 +1088,11 @@ class Link:
                 out.append(s[-1][1])
         return out
 
+    def pose_now(self):
+        """PX4's name for the pose the board is in now, from gravity (None between poses or without an IMU reading)."""
+        acc = next((a for a in (self.last('accel', k, 'xyz') for k in ('IMU1', 'IMU2')) if a), None)
+        return down_side(acc) if acc else None
+
     def scene(self, page):
         """What the picture of a page shows, or None: R = body-to-world matrix of the board drawn solid and where
         it comes from, ghost = a second attitude drawn as an outline, vec = one arrow in world axes (name, vector,
@@ -1283,6 +1307,10 @@ def selftest():
     ev = [cal_event(x) for x in ('[cal] calibration started: 2 airspeed', '[cal] Ensure sensor is not measuring wind',
                                  '[cal] Positive pressure: OK (63 Pa)', '[cal] calibration done: airspeed')]
     check('airspeed calibration messages', [k for k, _ in ev] == ['started', 'info', 'info', 'done'] and ev[1][1].startswith('Ensure'), ev)
+    ph = lambda **kw: cal_phase(dict(dict(state='running', page='accel'), **kw))
+    got = [ph(state='sent'), ph(last='pending'), ph(last='detected'), ph(page='mag', last='rotate'), ph(last='side_done'), ph(page='gyro'),
+           ph(page='airspeed'), ph(page='airspeed', blow=True), ph(state='done'), ph(state='failed')]
+    check('calibration step for the pictures', got == ['wait', 'pose', 'still', 'rotate', 'pose', 'still', 'cover', 'blow', 'done', 'fail'], got)
     check('ISA altitude: 1 hPa near sea level is about 8.3 m', abs((alt_isa(101225.0) - alt_isa(101325.0)) - 8.32) < 0.05,
           alt_isa(101225.0) - alt_isa(101325.0))
     s = stats([1.0, 2.0, 3.0, 4.0])

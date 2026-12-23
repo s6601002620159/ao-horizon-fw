@@ -26,7 +26,7 @@ ground station sends heartbeats, answers PARAM_REQUEST_READ and SET_MESSAGE_INTE
 vehicle_imu_status / sensor_combined / vehicle_magnetometer, and runs the four calibrations of
 MAV_CMD_PREFLIGHT_CALIBRATION with the "[cal]" status texts of PX4 v1.16.2 (the six sides complete by
 themselves, a second or so each) and then stores CAL_* / SENS_BOARD_*_OFF the way the real ones do.
-Asking for HIGHRES_IMU at 100 Hz or more makes it turn 90 degrees about +Z (30 deg/s for 3 s).
+Asking for HIGHRES_IMU at 100 Hz or more makes it turn 90 degrees about +Z (2 s at rest, then 30 deg/s for 3 s).
 """
 import math, os, random, select, socket, struct, sys, time
 
@@ -282,7 +282,7 @@ class Bench:
                 if name == 'HIGHRES_IMU' and self.rate[name] >= 100.0:          # a rotation test begins: turn the board
                     self.turned += self.turn(now)[0]
                     self.yaw0 += self.turn(now)[0]
-                    self.turn0 = now + 0.5
+                    self.turn0 = now + 2.0                                       # after the at-rest part of the test
             board.mav.command_ack_send(m.command, ML.MAV_RESULT_ACCEPTED if name else ML.MAV_RESULT_FAILED)
         elif ty == 'COMMAND_LONG' and m.command == ML.MAV_CMD_PREFLIGHT_CALIBRATION:
             p = [int(x) for x in (m.param1, m.param2, m.param3, m.param4, m.param5, m.param6, m.param7)]

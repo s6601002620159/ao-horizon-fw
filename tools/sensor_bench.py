@@ -166,7 +166,7 @@ class Page:
             self.tref = Gtk.Entry(placeholder_text='เช่น 90', width_chars=12)
             self.turn_btn = Gtk.Button(label='เริ่มหมุน')
             self.turn_btn.connect('clicked', lambda *_: self.on_turn())
-            t.attach(label('ทดสอบการหมุน: กด เริ่ม → หมุนรอบแกนเดียวตามมุมที่รู้ค่า → วางนิ่ง → กด หยุด', 'dim'), 0, 2, 5, 1)
+            t.attach(label('ทดสอบการหมุน: กด เริ่ม → วางนิ่ง 2 วินาที → หมุนรอบแกนเดียวตามมุมที่รู้ค่า → วางนิ่ง → กด หยุด', 'dim'), 0, 2, 5, 1)
             t.attach(self.tqty, 0, 3, 1, 1)
             t.attach(label('ใช้ช่อง เงื่อนไข ด้านบน', 'dim'), 1, 3, 1, 1)
             t.attach(self.tref, 2, 3, 1, 1)
@@ -246,7 +246,8 @@ class Page:
                 self.finish(link.collect(self.page, tst['t0'], tst['t0'] + tst['secs']), tst)
         elif self.turn_t0 is not None:
             self.rec.pulse()
-            self.note.set_text('กำลังวัดการหมุน %.1f s: หมุนเสร็จแล้ววางนิ่ง แล้วกด หยุด' % (now - self.turn_t0))
+            dt = now - self.turn_t0
+            self.note.set_text('วางนิ่งไว้ก่อน… %.1f s' % dt if dt < 2.0 else 'หมุนได้แล้ว (%.1f s): หมุนเสร็จวางนิ่ง แล้วกด หยุด' % dt)
 
     # ---- buttons
     def number(self, entry):
@@ -309,11 +310,11 @@ class Page:
             self.turn_t0 = time.time()
             self.turn_btn.set_label('หยุด')
         else:
-            data, took = link.turn_stop()
+            data, took, still = link.turn_stop()
             self.turn_t0 = None
             self.turn_btn.set_label('เริ่มหมุน')
             self.finish(data, dict(secs=took, qty=self.tqty.get_active_id(), ref=self.number(self.tref), cond=self.cond.get_text().strip(),
-                                   final=True))
+                                   final=True, warn='' if still else '  ⚠ บอร์ดไม่นิ่งใน %.1f วินาทีแรก จึงไม่ได้หัก drift ของ gyro: ควรทำซ้ำ' % sl.STILL_S))
 
     def finish(self, data, tst):
         self.saving = True
@@ -346,8 +347,9 @@ class Page:
                 self.image.clear()
         else:
             self.image.clear()
-        self.note.set_text('test #%s บันทึกแล้ว: %d แถวใน results.csv%s' % (rows[0]['test_no'], len(rows),
-                                                                       ('  กราฟ %s' % os.path.basename(png)) if png else '  (ไม่มีกราฟ: ไม่ได้เลือกปริมาณ หรือไม่มี matplotlib)'))
+        self.note.set_text('test #%s บันทึกแล้ว: %d แถวใน results.csv%s%s' % (
+            rows[0]['test_no'], len(rows), ('  กราฟ %s' % os.path.basename(png)) if png else '  (ไม่มีกราฟ: ไม่ได้เลือกปริมาณ หรือไม่มี matplotlib)',
+            tst.get('warn', '')))
         self.app.refresh_results()
         GLib.timeout_add(150, self.to_result)
         return False
@@ -533,7 +535,7 @@ class App:
                 page.cond.set_text('หมุน 90° ชนขอบฉาก')
                 page.on_turn()
                 t0 = time.time()
-                yield lambda t0=t0: time.time() - t0 > 5.0
+                yield lambda t0=t0: time.time() - t0 > 6.5
                 page.on_turn()
                 yield wait(lambda: not page.saving)
                 t0 = time.time()

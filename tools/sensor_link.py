@@ -25,7 +25,7 @@ vehicle_imu_status (rad/s, m/s2) is not.
   python3 tools/sensor_link.py status                 what PX4 sees and its calibration parameters
   python3 tools/sensor_link.py cal gyro               one step: mag | gyro | accel | level
   python3 tools/sensor_link.py test accel --secs 10 --qty roll --ref 0 --cond "flat on the table"
-  python3 tools/sensor_link.py turn --secs 6 --qty angle_z --ref 90     rotation test (gyro)
+  python3 tools/sensor_link.py turn --secs 8 --qty angle_z --ref 90     rotation test (gyro): rest 2 s, then turn
   option: --out DIR   results.csv, plots/, parameter backups (default: the current directory)
 """
 import csv, datetime, json, math, os, re, struct, subprocess, sys, tempfile, threading, time
@@ -62,7 +62,10 @@ QTY = {
 }
 TURN_QTY = [('angle_x', 'มุมที่หมุนรอบ x (integrate gyro)', 'deg', 2), ('angle_y', 'มุมที่หมุนรอบ y', 'deg', 2),
             ('angle_z', 'มุมที่หมุนรอบ z', 'deg', 2), ('d_roll', 'roll ที่เปลี่ยน (EKF2)', 'deg', 2),
-            ('d_pitch', 'pitch ที่เปลี่ยน (EKF2)', 'deg', 2), ('d_yaw', 'yaw ที่เปลี่ยน (EKF2)', 'deg', 2)]
+            ('d_pitch', 'pitch ที่เปลี่ยน (EKF2)', 'deg', 2), ('d_yaw', 'yaw ที่เปลี่ยน (EKF2)', 'deg', 2),
+            ('still_x', 'อัตราตอนนิ่งก่อนหมุน x (หักออกแล้ว)', 'deg/s', 4), ('still_y', 'อัตราตอนนิ่งก่อนหมุน y', 'deg/s', 4),
+            ('still_z', 'อัตราตอนนิ่งก่อนหมุน z', 'deg/s', 4)]
+STILL_S, STILL_LIMIT = 1.5, 0.3      # rotation test: the first 1.5 s must be at rest (sigma below 0.3 deg/s per axis)
 CHIPS = {'mag': ['MAG', 'EXT'], 'gyro': ['IMU1', 'IMU2', 'PX4'], 'accel': ['IMU1', 'IMU2', 'PX4'], 'level': ['EKF'],
          'baro': ['BARO1', 'BARO2', 'DIFF']}
 CHIP_NOTE = {'PX4': 'IMU ที่ PX4 เลือกใช้ (sensor_combined)', 'EXT': 'compass ภายนอก', 'EKF': 'attitude จาก EKF2',
@@ -607,14 +610,7 @@ class Link:
             r = self.rot
             if r is not None:
                 with self.lock:
-                    if r['usec'] is not None:
-                        dt = (m.time_usec - r['usec']) / 1e6
-                        if 0.0 < dt < 0.25:
-                            for i, w in enumerate((m.xgyro, m.ygyro, m.zgyro)):
-                                r['ang'][i] += math.degrees(w) * dt
-                            r['n'] += 1
-                    r['usec'] = m.time_usec
-                    r['trace'].append((t, tuple(r['ang'])))
+                    r['w'].append((m.time_usec, t, math.degrees(m.xgyro), math.degrees(m.ygyro), math.degrees(m.zgyro)))
         elif ty in ('SCALED_PRESSURE', 'SCALED_PRESSURE2'):
             key = self.baro_inst.get(0 if ty == 'SCALED_PRESSURE' else 1)
             if key and m.press_abs > 0:
@@ -895,20 +891,37 @@ class Link:
     # ---- tests
     def turn_start(self):
         with self.lock:
-            self.rot = dict(t0=time.time(), usec=None, ang=[0.0, 0.0, 0.0], n=0, att=None, datt=[0.0, 0.0, 0.0], trace=[], att_trace=[])
+            self.rot = dict(t0=time.time(), w=[], att=None, datt=[0.0, 0.0, 0.0], att_trace=[])
         self.set_rate('HIGHRES_IMU', 200)
 
     def turn_stop(self):
-        """-> data for Session.save_test (accumulated angles, so use final=True), duration in seconds."""
+        """-> (data for Session.save_test with final=True, duration in s, True when the start was at rest).
+        The gyro of HIGHRES_IMU is integrated on the board's own time stamps. What it reads while the board
+        still lies at rest (the first STILL_S seconds) is subtracted first: on Rev A the at-rest reading was
+        0.18 deg/s (2026-12-23), which is 1 degree in a 5 s test. If the board already moved in that time,
+        nothing is subtracted and the caller is told."""
         with self.lock:
             r, self.rot = self.rot, None
         self.set_rate('HIGHRES_IMU', 50)
-        data = {}
+        w, data = r['w'], {}
+        head = [x for x in w if (x[0] - w[0][0]) / 1e6 <= STILL_S] if w else []
+        rest = [stats([x[2 + i] for x in head]) for i in range(3)]
+        still = len(head) >= 20 and all(s['std'] < STILL_LIMIT for s in rest)
+        base = [s['mean'] if still else 0.0 for s in rest]
+        ang, trace = [0.0, 0.0, 0.0], []
+        for a, b in zip(w, w[1:]):
+            dt = (b[0] - a[0]) / 1e6
+            if 0.0 < dt < 0.25:
+                for i in range(3):
+                    ang[i] += (b[2 + i] - base[i]) * dt
+            trace.append((b[1], tuple(ang)))
         for i, ax in enumerate('xyz'):
-            data[('PX4', 'angle_' + ax)] = [(t, a[i]) for t, a in r['trace']]
+            data[('PX4', 'angle_' + ax)] = [(t, v[i]) for t, v in trace]
+            if still:
+                data[('PX4', 'still_' + ax)] = [(w[0][1], base[i])]
         for i, name in enumerate(('d_roll', 'd_pitch', 'd_yaw')):
-            data[('EKF', name)] = [(t, a[i]) for t, a in r['att_trace']]
-        return data, time.time() - r['t0']
+            data[('EKF', name)] = [(t, v[i]) for t, v in r['att_trace']]
+        return data, time.time() - r['t0'], still
 
     def record(self, page, secs):
         """Block for `secs`, then return what the page measured in that time (command-line use)."""
@@ -1059,11 +1072,13 @@ def main():
             print('saved: %s%s' % (session.csv, ('  ' + png) if png else ''))
             code = 0 if rows else 1
         else:
-            secs = float(opt('--secs', '6'))
+            secs = float(opt('--secs', '8'))
             link.turn_start()
-            print('turn the board now (%d s)' % secs, flush=True)
+            print('keep the board at rest for 2 s, then turn it about one axis and put it down (%d s in all)' % secs, flush=True)
             time.sleep(secs)
-            data, took = link.turn_stop()
+            data, took, still = link.turn_stop()
+            if not still:
+                print('the board was not at rest in the first %.1f s: the at-rest gyro reading was NOT subtracted' % STILL_S)
             rows, png = session.save_test('gyro', data, took, opt('--qty'), ref, opt('--cond', ''), link.zero_state('gyro'), final=True)
             show_rows(rows)
             print('saved: %s%s' % (session.csv, ('  ' + png) if png else ''))

@@ -193,6 +193,9 @@ class View3D(Gtk.DrawingArea):
         nt = self.project((2.2, 0.0, 0.0), w, h)
         if self.labels:
             self.text(cr, nt[0] - 5, nt[1] - 8, 'N', (0.4, 0.4, 0.4), 10, True)
+            for name, p in (('E', (0.0, 2.2, 0.0)), ('S', (-2.2, 0.0, 0.0)), ('W', (0.0, -2.2, 0.0))):
+                q = self.project(p, w, h)
+                self.text(cr, q[0] - 4, q[1] - 7, name, (0.6, 0.6, 0.6), 8)
         # arrows: those pointing away from the viewer first (the board then hides their near end)
         arrows = []
         if R and self.labels:

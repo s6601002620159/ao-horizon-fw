@@ -105,6 +105,7 @@ INFO_TH = [('Ensure sensor is not measuring wind', 'บังลมที่ pit
 SIDE_TH = {'down': 'วางราบ ด้าน top ขึ้น', 'up': 'คว่ำ ด้าน top ลง', 'front': 'ตั้งบอร์ด หัว (ลูกศร) ชี้ลง',
            'back': 'ตั้งบอร์ด หัว (ลูกศร) ชี้ขึ้น', 'left': 'ตะแคง ขอบซ้ายลง', 'right': 'ตะแคง ขอบขวาลง'}
 SIDES = ['down', 'up', 'front', 'back', 'left', 'right']
+COMPASS_TH = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ']
 ACK_TEXT = {1: 'PX4 ไม่ว่าง (TEMPORARILY_REJECTED)', 2: 'PX4 ปฏิเสธ (DENIED)', 3: 'firmware ไม่รองรับคำสั่งนี้ (UNSUPPORTED)',
             4: 'PX4 ทำคำสั่งไม่สำเร็จ (FAILED)'}
 FAIL_TH = [('timeout: no motion', 'ไม่พบการขยับ/การวางนิ่งภายใน 90 วินาที'), ('motion', 'บอร์ดขยับระหว่างวัด ต้องวางนิ่ง'),
@@ -1132,7 +1133,9 @@ class Link:
                 R = dcm(ta[1], ta[2], math.radians(h))
                 b = mv(R, m)
                 out.update(R=R, src='gravity + compass (%s)' % chip, ghost=None, ghost_src='', vec=('B', [c / (vnorm(b) or 1.0) for c in b], 1.0))
-                out['lines'].append('heading %.1f deg   |B| %.3f G   dip %+.1f deg' % (h, vnorm(m), math.degrees(math.atan2(b[2], math.hypot(b[0], b[1])))))
+                out['lines'].append('หัวบอร์ดชี้ทิศ: %s (%.0f deg จากเหนือแม่เหล็ก)' % (COMPASS_TH[int((h + 22.5) // 45) % 8], h))
+                out['lines'].append('|B| %.3f G   dip %+.1f deg   ภาพนี้อ้างทิศเหนือจริง ไม่ใช่ทิศของโต๊ะ' % (
+                    vnorm(m), math.degrees(math.atan2(b[2], math.hypot(b[0], b[1])))))
         return out if out['R'] or out['ghost'] else None
 
     def start_cal(self, page):

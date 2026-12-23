@@ -48,7 +48,7 @@ class Shell:
         except Exception as e:
             raise SystemExit('Cannot open %s (%s).\nClose QGroundControl and any other serial program, then try again.' % (port, e))
         self.mav.mav.heartbeat_send(mavutil.mavlink.MAV_TYPE_GCS, mavutil.mavlink.MAV_AUTOPILOT_INVALID, 0, 0, 0)
-        if self.mav.wait_heartbeat(timeout=15) is None:
+        if self._heartbeat(15) is None:
             self._release()
             raise SystemExit('The board on %s does not answer (no MAVLink heartbeat in 15 s).\n'
                              'Unplug USB, plug it in again, wait 15 s and run the test again.' % port)
@@ -62,9 +62,24 @@ class Shell:
                 self.DEV_SHELL, mavutil.mavlink.SERIAL_CONTROL_FLAG_EXCLUSIVE | mavutil.mavlink.SERIAL_CONTROL_FLAG_RESPOND,
                 0, 0, len(chunk), data)
 
+    def _heartbeat(self, timeout):
+        """wait_heartbeat that survives pymavlink's own TypeError on messages that carry an instance id
+        (BATTERY_STATUS, DISTANCE_SENSOR: seen on Rev A once a power module and a lidar were streaming)."""
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                m = self.mav.wait_heartbeat(timeout=max(0.2, end - time.time()))
+                return m
+            except TypeError:
+                continue
+        return None
+
     def read(self, n):
         if not self.buf:
-            m = self.mav.recv_match(condition='SERIAL_CONTROL.count!=0', type='SERIAL_CONTROL', blocking=True, timeout=0.03)
+            try:
+                m = self.mav.recv_match(condition='SERIAL_CONTROL.count!=0', type='SERIAL_CONTROL', blocking=True, timeout=0.03)
+            except TypeError:                               # the same pymavlink fault: that message is lost, the shell is not
+                m = None
             if m is not None:
                 self.buf += ''.join(chr(x) for x in m.data[:m.count])
         out, self.buf = self.buf[:n], self.buf[n:]

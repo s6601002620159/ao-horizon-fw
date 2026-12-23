@@ -176,6 +176,8 @@ class Bench:
                     self.p['CAL_%s%d_%sOFF' % (kind, i, a)] = 0.0
                     if scale:
                         self.p['CAL_%s%d_%sSCALE' % (kind, i, a)] = 1.0
+                    if kind == 'MAG':
+                        self.p['CAL_MAG%d_%sODIAG' % (i, a)] = 0.0
         self.wired = scenario.startswith('external')
         on = scenario == 'external_all'
         self.p.update({'SENS_DPRES_OFF': 0.0, 'SENS_EN_MS4525DO': int(on), 'SENS_TFMINI_CFG': 103 if on else 0,

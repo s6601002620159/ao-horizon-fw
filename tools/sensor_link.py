@@ -24,6 +24,7 @@ vehicle_imu_status (rad/s, m/s2) is not.
   python3 tools/sensor_link.py --selftest             no board: parsers, math, statistics, files
   python3 tools/sensor_link.py status                 what PX4 sees and its calibration parameters
   python3 tools/sensor_link.py ports                  what answers on the external ports (I2C scan, GPS UART), driver or not
+  python3 tools/sensor_link.py magrot                 which rotation the compass axes need, from gravity (put the board in steep poses meanwhile)
   python3 tools/sensor_link.py cal gyro               one step: mag | gyro | accel | level | airspeed
   python3 tools/sensor_link.py enable range           start a driver that is off by default (airspeed | range | power): sets its
                                                       parameter, saves, reboots the board
@@ -62,12 +63,13 @@ ENABLE_NAMES = sorted({n for pairs, _ in ENABLE.values() for n, _ in pairs})
 I2C_NAME = {(1, 0x0E): 'compass IST8310 ของ GPS module', (1, 0x39): 'ไฟ RGB ของ GPS module', (4, 0x28): 'airspeed MS4525DO',
             (4, 0x45): 'power module INA228', (4, 0x41): 'power module INA226', (4, 0x10): 'TF-Luna (โหมด I2C)'}
 EXT_TOPICS = ('sensor_gps', 'sensor_mag', 'differential_pressure', 'distance_sensor', 'battery_status')
-CIRCULAR = {'heading', 'yaw', 'yaw_ekf'}                    # degrees that wrap at 360
+CIRCULAR = {'heading', 'yaw', 'yaw_ekf', 'px4_heading'}                    # degrees that wrap at 360
 # page -> [(key, label, unit, decimals)], the order of the live table and of the quantity menu
 QTY = {
     'mag': [('heading', 'heading แม่เหล็ก (ชดเชยเอียง)', 'deg', 1), ('yaw_ekf', 'yaw จาก EKF2', 'deg', 1),
             ('B', '|B| หลัง set zero', 'gauss', 4), ('x', 'B x', 'gauss', 4), ('y', 'B y', 'gauss', 4), ('z', 'B z', 'gauss', 4),
-            ('B_raw', '|B| raw', 'gauss', 4), ('raw_x', 'raw x', 'gauss', 4), ('raw_y', 'raw y', 'gauss', 4), ('raw_z', 'raw z', 'gauss', 4)],
+            ('B_raw', '|B| raw', 'gauss', 4), ('raw_x', 'raw x', 'gauss', 4), ('raw_y', 'raw y', 'gauss', 4), ('raw_z', 'raw z', 'gauss', 4),
+            ('px4_heading', 'heading ที่ PX4 ใช้ (หลัง bias อัตโนมัติของ PX4)', 'deg', 1), ('px4_B', '|B| ที่ PX4 ใช้', 'gauss', 4)],
     'gyro': [('x', 'zero-rate x (หลัง set zero)', 'deg/s', 4), ('y', 'zero-rate y', 'deg/s', 4), ('z', 'zero-rate z', 'deg/s', 4),
              ('raw_x', 'raw x', 'deg/s', 4), ('raw_y', 'raw y', 'deg/s', 4), ('raw_z', 'raw z', 'deg/s', 4), ('temp', 'อุณหภูมิ chip', 'degC', 1)],
     'accel': [('roll', 'มุมเอียง roll จาก gravity', 'deg', 2), ('pitch', 'มุมเอียง pitch จาก gravity', 'deg', 2),
@@ -142,6 +144,8 @@ def param_names():
             names += ['CAL_%s%d_%sOFF' % (kind, i, a) for a in 'XYZ']
             if scale:
                 names += ['CAL_%s%d_%sSCALE' % (kind, i, a) for a in 'XYZ']
+            if kind == 'MAG':
+                names += ['CAL_MAG%d_%sODIAG' % (i, a) for a in 'XYZ']
     return names
 
 
@@ -205,6 +209,51 @@ def down_side(f):
         if all(abs(f[i] - (sign * G if i == axis else 0.0)) < 5.0 for i in range(3)):
             return name
     return None
+
+
+# PX4's sensor rotations that are multiples of 90 degrees: (id, name, roll, pitch, yaw), from lib/conversion/rotation.h v1.16.2
+PX4_ROT = [(0, 'ROTATION_NONE', 0, 0, 0), (2, 'ROTATION_YAW_90', 0, 0, 90), (4, 'ROTATION_YAW_180', 0, 0, 180), (6, 'ROTATION_YAW_270', 0, 0, 270),
+           (8, 'ROTATION_ROLL_180', 180, 0, 0), (10, 'ROTATION_ROLL_180_YAW_90', 180, 0, 90), (12, 'ROTATION_PITCH_180', 0, 180, 0),
+           (14, 'ROTATION_ROLL_180_YAW_270', 180, 0, 270), (16, 'ROTATION_ROLL_90', 90, 0, 0), (18, 'ROTATION_ROLL_90_YAW_90', 90, 0, 90),
+           (20, 'ROTATION_ROLL_270', 270, 0, 0), (22, 'ROTATION_ROLL_270_YAW_90', 270, 0, 90), (24, 'ROTATION_PITCH_90', 0, 90, 0),
+           (25, 'ROTATION_PITCH_270', 0, 270, 0), (26, 'ROTATION_PITCH_180_YAW_90', 0, 180, 90), (27, 'ROTATION_PITCH_180_YAW_270', 0, 180, 270),
+           (28, 'ROTATION_ROLL_90_PITCH_90', 90, 90, 0), (29, 'ROTATION_ROLL_180_PITCH_90', 180, 90, 0), (30, 'ROTATION_ROLL_270_PITCH_90', 270, 90, 0),
+           (31, 'ROTATION_ROLL_90_PITCH_180', 90, 180, 0), (32, 'ROTATION_ROLL_270_PITCH_180', 270, 180, 0),
+           (33, 'ROTATION_ROLL_90_PITCH_270', 90, 270, 0), (34, 'ROTATION_ROLL_180_PITCH_270', 180, 270, 0),
+           (35, 'ROTATION_ROLL_270_PITCH_270', 270, 270, 0), (36, 'ROTATION_ROLL_90_PITCH_180_YAW_90', 90, 180, 90),
+           (37, 'ROTATION_ROLL_90_YAW_270', 90, 0, 270)]
+
+
+def axis_maps():
+    """Every way to map sensor axes onto board axes with signs: {matrix: (PX4 rotation id or None, name)}. The 24
+    rotations carry their PX4 name; the 24 mirror images cannot be set as a rotation and would mean the driver
+    has an axis sign wrong."""
+    import itertools
+    out = {}
+    for rid, name, r, p, y in PX4_ROT:
+        key = tuple(tuple(int(round(c)) for c in row) for row in dcm(math.radians(r), math.radians(p), math.radians(y)))
+        out.setdefault(key, (rid, name))
+    for perm in itertools.permutations(range(3)):
+        for sg in itertools.product((1, -1), repeat=3):
+            key = tuple(tuple(sg[i] if perm[i] == j else 0 for j in range(3)) for i in range(3))
+            out.setdefault(key, (None, 'mirror: ' + ' '.join('%s=%s%s' % ('xyz'[i], '-' if sg[i] < 0 else '', 'xyz'[perm[i]]) for i in range(3))))
+    return out
+
+
+def mag_rotation(pairs):
+    """Which mapping of the compass axes fits the accelerometer, without knowing where north is. Gravity and the
+    magnetic field are both fixed in the room, so the component of the field along the measured "up" is the same
+    number in every attitude of the board, but only if the compass axes are the board's axes. pairs = [(accel
+    xyz, compass xyz)] with the board at rest in steep poses about both axes. Returns [(spread of that component
+    in gauss, PX4 rotation id or None, name, its mean)], best first, and the smaller tilt coverage (0..1)."""
+    out = []
+    for M, (rid, name) in axis_maps().items():
+        s = stats([sum(a[i] / vnorm(a) * c for i, c in enumerate(mv(M, mag))) for a, mag in pairs])
+        out.append((s['std'], rid, name, s['mean']))
+    tilt_spread = min(stats([a[i] / vnorm(a) for a, _ in pairs])['std'] for i in (0, 1)) if len(pairs) > 2 else 0.0
+    # a map and its negative fit equally well; the one that makes the field point up is not the answer north of
+    # the magnetic equator (Thailand: the field dips down by about 10 degrees), so those go last
+    return sorted(out, key=lambda r: (r[3] > 0, r[0])), tilt_spread
 
 
 def alt_isa(p_pa):
@@ -303,6 +352,18 @@ class CalParams:
         off = [self.p.get('CAL_ACC%d_%sOFF' % (i, a), 0.0) for a in 'XYZ'] if i is not None else [0.0, 0.0, 0.0]
         scale = [self.p.get('CAL_ACC%d_%sSCALE' % (i, a), 1.0) for a in 'XYZ'] if i is not None else [1.0, 1.0, 1.0]
         return mv(self.R, [(r - o) * s for r, o, s in zip(tv(self.R, mean), off, scale)])
+
+    def mag(self, device_id, raw):
+        """Compass as the stored calibration alone makes it: R * (S * (raw - offset)), S = the scales with the
+        off-diagonal terms. PX4's vehicle_magnetometer is this MINUS a bias it estimates by itself while
+        disarmed (mag_bias_estimator, from the gyro), so the two differ whenever that estimate is not zero."""
+        i = self.slot('MAG', device_id)
+        if i is None:
+            return mv(self.R, raw)
+        g = lambda what, d: [self.p.get('CAL_MAG%d_%s%s' % (i, a, what), d) for a in 'XYZ']
+        off, sc, od = g('OFF', 0.0), g('SCALE', 1.0), g('ODIAG', 0.0)
+        v = [r - o for r, o in zip(raw, off)]
+        return mv(self.R, mv([[sc[0], od[0], od[1]], [od[0], sc[1], od[2]], [od[1], od[2], sc[2]]], v))
 
     def zero_state(self, page, ids):
         """What PX4 holds for this sensor type: 'stored', 'offset only' or 'no'. PX4 gives a new sensor a
@@ -531,7 +592,12 @@ class Link:
             self.mav.handle_eof = self.mav.handle_disconnect = gone
         try:
             self._hb()
-            beat = self.mav.wait_heartbeat(timeout=wait)
+            beat, end = None, time.time() + wait
+            while beat is None and time.time() < end:
+                try:
+                    beat = self.mav.wait_heartbeat(timeout=max(0.2, end - time.time()))
+                except TypeError:                           # pymavlink's own fault on messages with an instance id
+                    continue                                # (BATTERY_STATUS, DISTANCE_SENSOR); the next read is fine
         except Exception as e:                              # pyserial: "device disconnected or multiple access on port"
             self.close()
             raise LinkError('อ่าน %s ไม่ได้ (%s): มีโปรแกรมอื่นใช้ port นี้อยู่ (หน้าต่าง Sensor Test อีกบาน หรือ QGroundControl) หรือสายหลุด'
@@ -619,6 +685,8 @@ class Link:
                     self._hb()
                     last = now
                 m = self.mav.recv_match(blocking=True, timeout=0.05)
+            except TypeError:                               # pymavlink's bookkeeping of instance messages, not the link
+                continue
             except Exception as e:
                 self.error = 'การเชื่อมต่อหลุด (%s)' % e
                 break
@@ -845,18 +913,21 @@ class Link:
                         self.detail[key] = 'error %d' % st.num(f.get('error_count'))
                         if key == 'EXT':
                             self.ext['extmag'] = t
+                        c = self.cal.mag(st.num(f.get('device_id')), v)       # the stored set zero, nothing else
+                        ta = self.tilt_now(t)                  # gravity first: the EKF attitude can be off (Rev A, 2026-12-23)
                         for i, ax in enumerate('xyz'):
                             self.push('mag', key, 'raw_' + ax, t, v[i])
+                            self.push('mag', key, ax, t, c[i])
                         self.push('mag', key, 'B_raw', t, vnorm(v))
-                    else:
+                        self.push('mag', key, 'B', t, vnorm(c))
+                        self.push('mag', key, 'heading', t, heading(c, ta[1] if ta else 0.0, ta[2] if ta else 0.0))
+                    else:                                      # what PX4 itself uses: the same minus its own bias estimate
                         v = arr(f.get('magnetometer_ga'))
                         if len(v) != 3:
                             continue
-                        for i, ax in enumerate('xyz'):
-                            self.push('mag', key, ax, t, v[i])
-                        self.push('mag', key, 'B', t, vnorm(v))
-                        ta = self.tilt_now(t)                  # gravity first: the EKF attitude can be off (Rev A, 2026-12-23)
-                        self.push('mag', key, 'heading', t, heading(v, ta[1] if ta else 0.0, ta[2] if ta else 0.0))
+                        ta = self.tilt_now(t)
+                        self.push('mag', key, 'px4_B', t, vnorm(v))
+                        self.push('mag', key, 'px4_heading', t, heading(v, ta[1] if ta else 0.0, ta[2] if ta else 0.0))
             elif topic == 'sensor_baro':
                 self.baro_inst = {}
                 for inst, f in parsed.items():
@@ -1133,6 +1204,11 @@ class Link:
                 R = dcm(ta[1], ta[2], math.radians(h))
                 b = mv(R, m)
                 out.update(R=R, src='gravity + compass (%s)' % chip, ghost=None, ghost_src='', vec=('B', [c / (vnorm(b) or 1.0) for c in b], 1.0))
+                px = self.last('mag', chip, ['px4_B'])
+                if not 0.25 <= vnorm(m) <= 0.65:
+                    out['lines'].append('⚠ |B| %.2f G ผิดปกติ (โลกราว 0.4): มีแม่เหล็ก/เหล็กใกล้ หรือ set zero ยังไม่ดี' % vnorm(m))
+                elif px and abs(px[0] - vnorm(m)) > 0.15 * vnorm(m):
+                    out['lines'].append('⚠ PX4 หัก bias ที่ประมาณเองอยู่: มันใช้ |B| %.2f G แทน %.2f G' % (px[0], vnorm(m)))
                 out['lines'].append('หัวบอร์ดชี้ทิศ: %s (%.0f deg จากเหนือแม่เหล็ก)' % (COMPASS_TH[int((h + 22.5) // 45) % 8], h))
                 out['lines'].append('|B| %.3f G   dip %+.1f deg   ภาพนี้อ้างทิศเหนือจริง ไม่ใช่ทิศของโต๊ะ' % (
                     vnorm(m), math.degrees(math.atan2(b[2], math.hypot(b[0], b[1])))))
@@ -1269,7 +1345,7 @@ def selftest():
     check('calibration messages of PX4 are recognised', ev == want, '' if ev == want else ev)
     bits = struct.unpack('<f', struct.pack('<i', 2621450))[0]
     check('an INT32 parameter is read from its bits, a float as it is', param_number(bits, 6) == 2621450.0 and param_number(0.25, 9) == 0.25)
-    check('parameter names cover 4 slots of gyro, accel and compass', len(param_names()) == 5 + 4 * (4 + 7 + 7) and 'CAL_ACC3_ZSCALE' in param_names())
+    check('parameter names cover 4 slots of gyro, accel and compass', len(param_names()) == 5 + 4 * (4 + 7 + 10) and 'CAL_ACC3_ZSCALE' in param_names())
     p = {'CAL_GYRO0_ID': 2621450.0, 'CAL_GYRO0_XOFF': 0.0052}
     check('listener array', arr('[0.00520, -0.00350, 0.00210]') == [0.0052, -0.0035, 0.0021])
     c = CalParams(dict(p, CAL_GYRO0_YOFF=-0.0035, CAL_GYRO0_ZOFF=0.0021, SENS_BOARD_X_OFF=0.0))
@@ -1314,6 +1390,20 @@ def selftest():
     got = [ph(state='sent'), ph(last='pending'), ph(last='detected'), ph(page='mag', last='rotate'), ph(last='side_done'), ph(page='gyro'),
            ph(page='airspeed'), ph(page='airspeed', blow=True), ph(state='done'), ph(state='failed')]
     check('calibration step for the pictures', got == ['wait', 'pose', 'still', 'rotate', 'pose', 'still', 'cover', 'blow', 'done', 'fail'], got)
+    import random
+    rnd, field, prs = random.Random(3), [0.40, 0.0, 0.10], []
+    for _ in range(60):                                   # a compass mounted so that it needs ROTATION_YAW_270
+        Rb = dcm(rnd.uniform(-1.2, 1.2), rnd.uniform(-1.2, 1.2), rnd.uniform(0, 6.28))
+        mb = tv(Rb, field)
+        prs.append((tv(Rb, [0.0, 0.0, -G]), (-mb[1], mb[0], mb[2])))      # what turns back into mb with (y, -x, z)
+    ranked, spread = mag_rotation(prs)
+    check('compass rotation is found from gravity alone (48 axis maps)', len(axis_maps()) == 48 and ranked[0][1] == 6 and ranked[0][0] < 1e-9
+          and ranked[1][0] > 0.05 and spread > 0.3,
+          [(round(s, 3), n) for s, _, n, _ in ranked[:3]])
+    cm = CalParams({'CAL_MAG0_ID': 9, 'CAL_MAG0_XOFF': 0.1, 'CAL_MAG0_YOFF': -0.2, 'CAL_MAG0_YSCALE': 2.0, 'CAL_MAG0_XODIAG': 0.5})
+    got = cm.mag(9, [0.3, 0.0, 0.4])                      # (0.2, 0.2, 0.4) through [[1, .5, 0], [.5, 2, 0], [0, 0, 1]]
+    check('compass: offset, scale and off-diagonal terms as PX4 applies them', all(abs(a - b) < 1e-9 for a, b in zip(got, [0.3, 0.5, 0.4]))
+          and cm.mag(1, [1.0, 2.0, 3.0]) == [1.0, 2.0, 3.0], got)
     check('ISA altitude: 1 hPa near sea level is about 8.3 m', abs((alt_isa(101225.0) - alt_isa(101325.0)) - 8.32) < 0.05,
           alt_isa(101225.0) - alt_isa(101325.0))
     s = stats([1.0, 2.0, 3.0, 4.0])
@@ -1369,15 +1459,19 @@ def main():
         if opt(o) in args:
             args.remove(opt(o))
     need = {'cal': CAL, 'test': PAGES, 'enable': ENABLE}
-    if not args or args[0] not in ('status', 'ports', 'cal', 'test', 'turn', 'enable') or (args[0] in need and (len(args) < 2 or args[1] not in need[args[0]])):
+    if not args or args[0] not in ('status', 'ports', 'cal', 'test', 'turn', 'enable', 'magrot') or (args[0] in need and (len(args) < 2 or args[1] not in need[args[0]])):
         print(__doc__)
         raise SystemExit(2)
-    session = Session(opt('--out', '.')) if args[0] not in ('status', 'ports') else None
-    link = Link(session=session)
-    try:
-        link.open()
-    except LinkError as e:
-        raise SystemExit(str(e))
+    session = Session(opt('--out', '.')) if args[0] not in ('status', 'ports', 'magrot') else None
+    for attempt in range(3):                                # opening can fail once when the board is being handled
+        link = Link(session=session)
+        try:
+            link.open()
+            break
+        except LinkError as e:
+            if attempt == 2:
+                raise SystemExit(str(e))
+            time.sleep(2.0)
     code = 0
     try:
         ref = float(opt('--ref')) if opt('--ref') is not None else None
@@ -1400,6 +1494,43 @@ def main():
             code = 0 if good else 1
         elif args[0] == 'ports':
             print('\n'.join(link.ports_report()))
+        elif args[0] == 'magrot':
+            limit = float(opt('--secs', '180'))
+            print('put the board in several steep poses, a few seconds each (nose down, nose up, right edge down, left edge down); '
+                  'this stops by itself when the answer is firm, at most %d s' % limit, flush=True)
+            link.watch('mag')
+            t0, said, ranked, firm, cov = time.time(), 0.0, None, False, [0.0, 0.0]
+            while time.time() - t0 < limit and link.alive() and not firm:
+                time.sleep(2.0)
+                now = time.time()
+                mag, acc = link.collect('mag', t0, now), link.collect('accel', t0, now)
+                chip = next((c for c in ('EXT', 'MAG') if mag.get((c, 'x'))), None)
+                imu = next((k for k in ('IMU1', 'IMU2') if acc.get((k, 'x'))), None)
+                pairs = []
+                if chip and imu:
+                    av = list(zip(*[acc[(imu, q)] for q in 'xyz']))
+                    for (t, mx), (_, my), (_, mz) in zip(*[mag[(chip, q)] for q in 'xyz']):
+                        near = min(av, key=lambda s: abs(s[0][0] - t))
+                        a = [s[1] for s in near]
+                        if abs(near[0][0] - t) < 0.2 and abs(vnorm(a) - G) < 0.4:      # the board nearly at rest: gravity only
+                            pairs.append((a, (mx, my, mz)))
+                if len(pairs) < 30:
+                    continue
+                ranked, _ = mag_rotation(pairs)
+                cov = [stats([a[i] / vnorm(a) for a, _ in pairs])['std'] for i in (0, 1)]
+                firm = min(cov) > 0.30 and ranked[0][0] < 0.5 * ranked[1][0] and now - t0 > 12
+                if now - said > 10 or firm:
+                    said = now
+                    print('%3.0f s  %d samples  tilt nose %.2f  left/right %.2f (need 0.30 each)  best %s spread %.3f, next %s %.3f' % (
+                        now - t0, len(pairs), cov[0], cov[1], ranked[0][2], ranked[0][0], ranked[1][2], ranked[1][0]), flush=True)
+            if not ranked:
+                print('not enough compass and accelerometer samples')
+                code = 1
+            else:
+                for sp, rid, name, mean in ranked[:6] + [r for r in ranked[6:] if r[1] == 0]:
+                    print('  %-34s %-8s field along "up": mean %+.3f G, spread %.3f G' % (name, '' if rid is None else '(-R %d)' % rid, mean, sp))
+                print('%s: %s%s' % ('RESULT' if firm else 'NOT FIRM, best so far', ranked[0][2], '' if ranked[0][1] is None else ' (-R %d)' % ranked[0][1]))
+                code = 0 if firm else 1
         elif args[0] == 'enable':
             link.enable_driver(args[1])
             print('%s saved, board rebooting: wait 15 s, then run `status`' % ', '.join('%s = %d' % x for x in ENABLE[args[1]][0]))

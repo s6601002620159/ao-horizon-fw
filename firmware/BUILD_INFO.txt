@@ -1,12 +1,12 @@
-built 2026-12-22T17:37:10+07:00 on kit-Nitro-NL16-71G by tools/build.sh app
+built 2026-12-23T17:31:50+07:00 on kit-Nitro-NL16-71G by tools/build.sh app
 PX4 tree /home/kit/px4_y4 HEAD 54f0455ffc (v1.16.2)
 PX4 tree local changes (tracked files): 25 files, diff sha256 aee30607cabebf92
-this repo 18e2f54 + uncommitted board changes
+this repo c113a8f + uncommitted board changes
 
 5f0baba8134a033da5f793850aa81832  kmutnb_ao-horizon_bootloader.bin
-1bc98138b5e90e494ea8b4a9230eac4e  kmutnb_ao-horizon_combined_bl+app.bin
-710ff5b525e67aece7b574215cd9beec  kmutnb_ao-horizon_default.bin
+757b6f6ee2f34d4c62d286eb200809d6  kmutnb_ao-horizon_combined_bl+app.bin
+84ff29994da366a147dcc633a0b0dfd1  kmutnb_ao-horizon_default.bin
 cc9bdb032ec21ad2f9347d1ba53892e4  kmutnb_ao-horizon-io_combined_bl+app.bin
 33d5933189198e673ce0cc9e6b466e7e  kmutnb_ao-horizon-io_default.bin
 f60ee957916c3a9712bd260c891b65ac  px4_io-v2_bootloader.bin
-12674f8df548c3c80defb18a40725619  kmutnb_ao-horizon_default.px4
+158fccb0499017e7a978ad845d53c876  kmutnb_ao-horizon_default.px4

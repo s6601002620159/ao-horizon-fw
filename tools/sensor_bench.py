@@ -36,7 +36,7 @@ NUM = dict(zip(sl.PAGES, '①②③④⑤⑥⑦⑧⑨'))
 TARE = {'baro': 'Tare: ตั้งจุดศูนย์ความสูงตรงนี้', 'gps': 'Tare: ตั้งจุดอ้างอิงตำแหน่งตรงนี้'}        # zero kept in this program only
 PART = {p['key']: '%s %s' % (p['ref'], p['chip']) for p in st.PARTS}
 ZERO_TH = {'no': 'ยังไม่เคย set zero', 'stored': 'มีค่า set zero เก็บอยู่ในบอร์ด', 'this session': 'set zero แล้วในรอบนี้', 'tare': 'ตั้งจุด tare แล้ว',
-           'offset only': 'บอร์ดมีแค่ offset ที่ PX4 ประมาณเอง (scale = 1): ยังไม่ได้ set zero แบบ 6 ท่า',
+           'offset only': 'บอร์ดมี offset เก็บอยู่ (scale = 1): มาจาก set zero หรือ PX4 ประมาณเองก็ได้',
            'first fix': 'จุดอ้างอิง = fix แรกหลังเชื่อมต่อ'}
 ZERO_NAME = {'mag': 'Compass calibration', 'gyro': 'Gyroscope calibration', 'accel': 'Accelerometer calibration',
              'level': 'Level Horizon calibration', 'airspeed': 'Airspeed calibration'}
@@ -549,7 +549,7 @@ class Page:
         if ask:
             imu = link.seen.get('IMU1') or link.seen.get('IMU2')
             there = {'mag': link.seen.get('MAG') or link.has('extmag'), 'gyro': imu, 'accel': imu, 'level': imu}
-            before = [sl.PAGE_TITLE[p] for p in sl.PAGES[:sl.PAGES.index(self.page)] if there.get(p) and link.zero_state(p) in ('no', 'offset only')]
+            before = [sl.PAGE_TITLE[p] for p in sl.PAGES[:sl.PAGES.index(self.page)] if there.get(p) and link.zero_state(p) == 'no']
             text = ('Set zero จะเขียนค่า calibration ใหม่ลง flash ของบอร์ด ค่าเดิมจะถูกสำรองเป็นไฟล์ในโฟลเดอร์ผลลัพธ์ก่อน'
                     + ('\n\nลำดับของ QGroundControl: ยังไม่ได้ set zero %s มาก่อน' % ', '.join(before) if before else ''))
             d = Gtk.MessageDialog(transient_for=self.app.win, modal=True, message_type=Gtk.MessageType.QUESTION,

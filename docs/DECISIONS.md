@@ -27,6 +27,7 @@ Each line says what I chose, why, and how to change it. ✅ = checked by a tool 
 | D19 | First flash: H743 bootloader over SWD (CN602), app over USB; F100 IO bootloader + px4io together over SWD on the test pads | One path that also tests the oscillators before writing anything (`swd.sh probe`). DFU via B902 is option B (not verified with this oscillator, P4-005). | `docs/BRINGUP_TH.md` |
 | D21 | `BOARD_HAS_STATIC_MANIFEST 1` (2026-12-22) | D17 removed the v6c manifest but put nothing in its place, so `PX4_MFT_HW_SUPPORTED(PX4_MFT_PX4IO)` was 0 and px4io printed "PX4IO Not Supported" on Rev A. The F100 is always fitted. My port bug, found on the first boot. | `ao-horizon/src/board_config.h` |
 | D22 | `CBRK_SUPPLY_CHK 894281` as board default (2026-12-22) | No ADC, so no `system_power` topic; the commander then fails preflight with "system power unavailable" and will not arm. Same default as other PX4 boards with no rail sensing. ⚠️ The 5 V rail is not monitored by PX4 on this board; battery data still comes from the INA228. | `init/rc.board_defaults` |
+| D23 | Internal compass IST8310: `-R 2` (ROTATION_YAW_90) instead of the assumed `-R 0` (2026-12-23) | Measured with the sensor bench after a compass calibration: nose to magnetic north (phone compass) read as east, field on the driver's -Y, magnitude right (0.425 G). After flashing, the compass calibration must be redone: the stored offsets were taken in the old axes. |
 
 Open questions for the owner / hardware team:
 1. Which SWD probe is available? (needed for the F100 in any case)

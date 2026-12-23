@@ -368,8 +368,9 @@ class CalParams:
     def zero_state(self, page, ids):
         """What PX4 holds for this sensor type: 'stored', 'offset only' or 'no'. PX4 gives a new sensor a
         slot (CAL_x_ID) by itself and, with SENS_IMU_AUTOCAL / SENS_MAG_AUTOCAL, fills in offsets from its
-        own bias estimates (seen on Rev A, 2026-12-23), so an ID alone means nothing. The six-side accel
-        and compass calibrations also set a scale; offsets with every scale at 1 are PX4's own estimate."""
+        own bias estimates (seen on Rev A, 2026-12-23), so an ID alone means nothing. Offsets with every scale
+        at 1 can be either: PX4 only stores a new scale when it differs from the old one by more than 0.01, and
+        the owner's six-side accel calibration left all three at exactly 1."""
         if page == 'level':
             return 'stored' if any(abs(self.p.get('SENS_BOARD_%s_OFF' % a, 0.0)) > 1e-6 for a in 'XY') else 'no'
         kind = {'mag': 'MAG', 'gyro': 'GYRO', 'accel': 'ACC'}.get(page)

@@ -8,8 +8,11 @@
 # Both ICM-45686 (U401, U402) sit at footprint rotation 90 deg with pin 1 at the
 # bottom-left (seen from the top), which puts the chip +X on board forward and
 # +Y on board left. The icm45686 driver assumes exactly that frame, so -R 0.
-# IST8310 (U503) rotation 0 is ASSUMED (datasheet axes not checked) - verify
-# on the bench before trusting it (docs/BRINGUP_TH.md step 5, sensor orientation).
+# IST8310 (U503): ROTATION_YAW_90 (-R 2), measured on Rev A 2026-12-23. With -R 0
+# and the nose (silkscreen arrow) pointing to magnetic north, the calibrated field
+# read x -0.012, y -0.420, z +0.062 G (|B| 0.425 G): the horizontal field sat on
+# the driver's -Y instead of +X, the heading read 91.6 deg. YAW_90 maps
+# (x, y) -> (-y, x). Z was right already (the field dips down by 8 deg).
 
 # Internal SPI1: ICM-45686 IMU1 (U401)
 icm45686 -s -b 1 -R 0 start
@@ -23,7 +26,7 @@ bmp581 -I -b 2 -a 0x46 start
 
 # Internal I2C2: IST8310 secondary compass at 0x0C (driver default is 0x0E,
 # hardware DEC-047). RSTN/DRDY not connected; the driver soft-resets it (SW-3).
-ist8310 -I -b 2 -a 0xc -R 0 start
+ist8310 -I -b 2 -a 0xc -R 2 start
 
 # External compass on GPS1/I2C1: Holybro GPS (IST8310), mounted as on Pixhawk 6C
 ist8310 -X -b 1 -R 10 start

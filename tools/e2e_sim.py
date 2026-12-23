@@ -106,7 +106,7 @@ def bench_cases():
     try:
         with Fake('healthy') as f:
             c, t, s = tool('sensor_link.py', ['status'], f.port)
-            check('bench: status of a healthy board', c, t, s, 0, ['set zero stored: mag=no  gyro=no  accel=no  level=no  baro=no'], ['NOT SEEN'])
+            check('bench: status of a healthy board', c, t, s, 0, ['set zero stored: mag=no  gyro=no  accel=no  level=no  airspeed=no', 'GPS=no  compass=no'], ['NOT SEEN'])
             c, t, s = tool('sensor_link.py', ['test', 'gyro', '--secs', '3', '--qty', 'x', '--ref', '0', '--cond', 'before'] + o, f.port)
             check('bench: gyro test before set zero', c, t, s, 0, ['saved:'])
             near('       IMU1 zero-rate x = raw bias 0.0052 rad/s', mean_of(t, 'IMU1', 'x'), 0.29794, 0.002)
@@ -137,11 +137,40 @@ def bench_cases():
         ok = rows[0].startswith('time,test_no,sensor,chip,quantity') and len(rows) > 40 and len([n for n in os.listdir(out) if n.startswith('params_backup_')]) >= 1
         try:
             import matplotlib  # noqa: F401
-            ok &= len(os.listdir(os.path.join(out, 'plots'))) == 5
+            ok &= len(os.listdir(os.path.join(out, 'plots'))) == 5      # counted before the external cases add theirs
         except ImportError:
             print('     (matplotlib is not installed here: no PNG files expected)')
         results.append(ok)
         print('%-4s %-46s %d lines in results.csv' % ('ok' if ok else 'BAD', 'bench: result files', len(rows)), flush=True)
+        with Fake('external') as f:                        # GPS + compass + power module plugged in; airspeed and lidar drivers off
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: external sensors are listed', c, t, s, 0,
+                  ['GPS=seen  compass=seen  airspeed=no  rangefinder=no  power=seen', 'SENS_EN_MS4525DO=0  SENS_TFMINI_CFG=0'])
+            c, t, s = tool('sensor_link.py', ['test', 'gps', '--secs', '4', '--qty', 'north', '--ref', '0'] + o, f.port)
+            near('       GPS latitude', mean_of(t, 'GPS', 'lat'), 13.75, 0.00001)
+            near('       GPS altitude', mean_of(t, 'GPS', 'alt'), 12.5, 0.6)
+            near('       GPS satellites', mean_of(t, 'GPS', 'sats'), 14.0, 0.01)
+            near('       GPS accuracy from uORB', mean_of(t, 'GPS', 'eph'), 0.9, 0.001)
+            c, t, s = tool('sensor_link.py', ['test', 'power', '--secs', '3', '--qty', 'v', '--ref', '16.05'] + o, f.port)
+            near('       power module volts', mean_of(t, 'PM', 'v'), 16.05, 0.01)
+            near('       power module amps', mean_of(t, 'PM', 'i'), 0.42, 0.02)
+            c, t, s = tool('sensor_link.py', ['test', 'mag', '--secs', '3', '--qty', 'heading'] + o, f.port)
+            near('       external compass |B| raw', mean_of(t, 'EXT', 'B_raw'), 0.4277, 0.004)
+            for page in ('airspeed', 'range'):
+                c, t, s = tool('sensor_link.py', ['enable', page] + o, f.port)
+                check('bench: enable the %s driver (reboot)' % page, c, t, s, 0, ['saved, board rebooting'], ['EOF on TCP'])
+                time.sleep(3.0)
+            c, t, s = tool('sensor_link.py', ['status'], f.port)
+            check('bench: both drivers run after the reboot', c, t, s, 0, ['airspeed=seen  rangefinder=seen', 'SENS_EN_MS4525DO=1  SENS_TFMINI_CFG=103'])
+            c, t, s = tool('sensor_link.py', ['test', 'range', '--secs', '3', '--qty', 'dist', '--ref', '1.234'] + o, f.port)
+            near('       lidar distance', mean_of(t, 'LIDAR', 'dist'), 1.234, 0.004)
+            c, t, s = tool('sensor_link.py', ['test', 'airspeed', '--secs', '3', '--qty', 'dp', '--ref', '0'] + o, f.port)
+            near('       pitot at rest before set zero', mean_of(t, 'ASPD', 'dp'), 12.3, 0.5)
+            c, t, s = tool('sensor_link.py', ['cal', 'airspeed'] + o, f.port)
+            check('bench: set zero airspeed', c, t, s, 0, ['done:', 'SENS_DPRES_OFF: 0 -> 12.3'], ['failed:'])
+            c, t, s = tool('sensor_link.py', ['test', 'airspeed', '--secs', '3', '--qty', 'dp', '--ref', '0'] + o, f.port)
+            near('       pitot at rest after set zero', mean_of(t, 'ASPD', 'dp'), 0.0, 0.5)
+            near('       raw value unchanged', mean_of(t, 'ASPD', 'dp_raw'), 12.3, 0.5)
         with Fake('blank') as f:
             c, t, s = tool('sensor_link.py', ['status'], f.port)
             check('bench: status of a blank board', c, t, s, 0, ['NOT SEEN'], [' seen '])

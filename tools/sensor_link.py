@@ -23,7 +23,10 @@ vehicle_imu_status (rad/s, m/s2) is not.
 
   python3 tools/sensor_link.py --selftest             no board: parsers, math, statistics, files
   python3 tools/sensor_link.py status                 what PX4 sees and its calibration parameters
-  python3 tools/sensor_link.py cal gyro               one step: mag | gyro | accel | level
+  python3 tools/sensor_link.py cal gyro               one step: mag | gyro | accel | level | airspeed
+  python3 tools/sensor_link.py enable range           start a driver that is off by default (airspeed | range): sets its
+                                                      parameter, saves, reboots the board
+  pages for `test`: mag gyro accel level airspeed baro gps range power
   python3 tools/sensor_link.py test accel --secs 10 --qty roll --ref 0 --cond "flat on the table"
   python3 tools/sensor_link.py turn --secs 8 --qty angle_z --ref 90     rotation test (gyro): rest 2 s, then turn
   option: --out DIR   results.csv, plots/, parameter backups (default: the current directory)
@@ -37,12 +40,20 @@ import sensor_test as st  # noqa: E402  (listener parser and the part table are 
 
 G = 9.80665
 NAN = float('nan')
-PAGES = ['mag', 'gyro', 'accel', 'level', 'baro']          # QGC's order; airspeed: no sensor on this board
-PAGE_TITLE = {'mag': 'Compass', 'gyro': 'Gyroscope', 'accel': 'Accelerometer', 'level': 'Level Horizon', 'baro': 'Barometer'}
+PAGES = ['mag', 'gyro', 'accel', 'level', 'airspeed', 'baro', 'gps', 'range', 'power']   # the first five: QGC's calibration order
+PAGE_TITLE = {'mag': 'Compass', 'gyro': 'Gyroscope', 'accel': 'Accelerometer', 'level': 'Level Horizon', 'airspeed': 'Airspeed',
+              'baro': 'Barometer', 'gps': 'GPS', 'range': 'Rangefinder', 'power': 'Power module'}
+EXTERNAL = ('airspeed', 'gps', 'range', 'power')            # plugged into a port, not a chip on the board
+EXT_NAME = {'gps': 'GPS', 'extmag': 'compass', 'airspeed': 'airspeed', 'range': 'rangefinder', 'power': 'power'}
 # page -> (index of the PREFLIGHT_CALIBRATION parameter, its value): Commander.cpp, PX4 v1.16.2
-CAL = {'mag': (2, 1), 'gyro': (1, 1), 'accel': (5, 1), 'level': (5, 2)}
-POLL = {'mag': ['sensor_mag', 'vehicle_magnetometer'], 'gyro': ['vehicle_imu_status', 'sensor_combined'],
-        'accel': ['vehicle_imu_status', 'sensor_combined'], 'level': [], 'baro': ['sensor_baro']}
+CAL = {'mag': (2, 1), 'gyro': (1, 1), 'accel': (5, 1), 'level': (5, 2), 'airspeed': (6, 2)}
+# uORB topics a page reads through the shell (vehicle_imu_status on the compass and level pages: tilt from gravity)
+POLL = {'mag': ['sensor_mag', 'vehicle_magnetometer', 'vehicle_imu_status'], 'gyro': ['vehicle_imu_status', 'sensor_combined'],
+        'accel': ['vehicle_imu_status', 'sensor_combined'], 'level': ['vehicle_imu_status'], 'baro': ['sensor_baro'],
+        'airspeed': ['differential_pressure', 'airspeed'], 'gps': ['sensor_gps'], 'range': ['distance_sensor'], 'power': ['battery_status']}
+# drivers PX4 starts only when a parameter says so: page -> (parameter, value, the part and its port on Rev A)
+ENABLE = {'airspeed': ('SENS_EN_MS4525DO', 1, 'MS4525DO บน port AIR (I2C4)'),
+          'range': ('SENS_TFMINI_CFG', 103, 'TF-Luna / TFmini บน port LIDR (TELEM3)')}
 CIRCULAR = {'heading', 'yaw', 'yaw_ekf'}                    # degrees that wrap at 360
 # page -> [(key, label, unit, decimals)], the order of the live table and of the quantity menu
 QTY = {
@@ -59,6 +70,14 @@ QTY = {
     'baro': [('p', 'ความดัน', 'hPa', 3), ('dh', 'ความสูงจากจุด tare (ISA แบบ PX4)', 'm', 2),
              ('dh_t', 'ความสูงจากจุด tare (แก้อุณหภูมิห้อง)', 'm', 2), ('alt', 'altitude ISA', 'm', 1),
              ('temp', 'อุณหภูมิ chip', 'degC', 2), ('dp', 'BARO1 - BARO2', 'Pa', 1)],
+    'airspeed': [('dp', 'ความดันต่าง หลัง set zero', 'Pa', 2), ('dp_raw', 'ความดันต่าง raw', 'Pa', 2), ('ias', 'indicated airspeed (PX4)', 'm/s', 2),
+                 ('tas', 'true airspeed (PX4)', 'm/s', 2), ('temp', 'อุณหภูมิ sensor', 'degC', 1)],
+    'gps': [('north', 'ไปทางเหนือ จากจุดอ้างอิง', 'm', 2), ('east', 'ไปทางตะวันออก จากจุดอ้างอิง', 'm', 2), ('dist', 'ระยะราบจากจุดอ้างอิง', 'm', 2),
+            ('alt', 'altitude MSL', 'm', 2), ('lat', 'latitude', 'deg', 7), ('lon', 'longitude', 'deg', 7), ('sats', 'ดาวเทียมที่ใช้', 'ดวง', 0),
+            ('fix', 'fix type (3 = 3D)', '-', 0), ('hdop', 'HDOP', '-', 2), ('eph', 'ความแม่นแนวราบที่ GPS รายงาน', 'm', 2),
+            ('epv', 'ความแม่นแนวดิ่งที่ GPS รายงาน', 'm', 2), ('speed', 'ground speed', 'm/s', 2)],
+    'range': [('dist', 'ระยะที่วัดได้', 'm', 3), ('quality', 'signal quality', '%', 0)],
+    'power': [('v', 'แรงดัน', 'V', 3), ('i', 'กระแส', 'A', 3), ('w', 'กำลัง', 'W', 2)],
 }
 TURN_QTY = [('angle_x', 'มุมที่หมุนรอบ x (integrate gyro)', 'deg', 2), ('angle_y', 'มุมที่หมุนรอบ y', 'deg', 2),
             ('angle_z', 'มุมที่หมุนรอบ z', 'deg', 2), ('d_roll', 'roll ที่เปลี่ยน (EKF2)', 'deg', 2),
@@ -67,9 +86,14 @@ TURN_QTY = [('angle_x', 'มุมที่หมุนรอบ x (integrate gy
             ('still_z', 'อัตราตอนนิ่งก่อนหมุน z', 'deg/s', 4)]
 STILL_S, STILL_LIMIT = 1.5, 0.3      # rotation test: the first 1.5 s must be at rest (sigma below 0.3 deg/s per axis)
 CHIPS = {'mag': ['MAG', 'EXT'], 'gyro': ['IMU1', 'IMU2', 'PX4'], 'accel': ['IMU1', 'IMU2', 'PX4'], 'level': ['EKF'],
-         'baro': ['BARO1', 'BARO2', 'DIFF']}
+         'baro': ['BARO1', 'BARO2', 'DIFF'], 'airspeed': ['ASPD'], 'gps': ['GPS'], 'range': ['LIDAR'], 'power': ['PM']}
 CHIP_NOTE = {'PX4': 'IMU ที่ PX4 เลือกใช้ (sensor_combined)', 'EXT': 'compass ภายนอก', 'EKF': 'attitude จาก EKF2',
-             'DIFF': 'ผลต่างของ baro 2 ตัว'}
+             'DIFF': 'ผลต่างของ baro 2 ตัว', 'ASPD': 'differential pressure (pitot)', 'GPS': 'GNSS บน port GPS1',
+             'LIDAR': 'distance sensor', 'PM': 'power module (INA228 / INA226)'}
+INFO_TH = [('Ensure sensor is not measuring wind', 'บังลมที่ pitot ไว้ ห้ามมีลมเข้า แล้วรอ'), ('Offset of', 'วัด offset เสร็จ'),
+           ('Blow into front of pitot', 'เป่าลมเข้าด้านหน้า pitot โดยไม่แตะท่อ'), ('Create air pressure', 'เป่าให้แรงขึ้น (ต้องเกิน 50 Pa)'),
+           ('Positive pressure: OK', 'ทิศของแรงดันถูกต้อง'), ('Negative pressure difference', 'แรงดันติดลบ: ท่อ static กับ dynamic สลับกัน'),
+           ('Swap static and dynamic', 'สลับท่อ static กับ dynamic หรือกำหนด SENS_DPRES_REV')]
 SIDE_TH = {'down': 'วางราบ ด้าน top ขึ้น', 'up': 'คว่ำ ด้าน top ลง', 'front': 'ตั้งบอร์ด หัว (ลูกศร) ชี้ลง',
            'back': 'ตั้งบอร์ด หัว (ลูกศร) ชี้ขึ้น', 'left': 'ตะแคง ขอบซ้ายลง', 'right': 'ตะแคง ขอบขวาลง'}
 SIDES = ['down', 'up', 'front', 'back', 'left', 'right']
@@ -102,7 +126,7 @@ def param_number(value, ptype):
 def param_names():
     """What the four calibrations write (4 slots per sensor type), read by name over the MAVLink
     parameter protocol: `param show` prints only 4 decimals, too coarse for a gyro offset in rad/s."""
-    names = ['SENS_BOARD_ROT', 'SENS_BOARD_X_OFF', 'SENS_BOARD_Y_OFF', 'SENS_BOARD_Z_OFF']
+    names = ['SENS_BOARD_ROT', 'SENS_BOARD_X_OFF', 'SENS_BOARD_Y_OFF', 'SENS_BOARD_Z_OFF', 'SENS_DPRES_OFF']
     for i in range(4):
         for kind, scale in (('GYRO', False), ('ACC', True), ('MAG', True)):
             names.append('CAL_%s%d_ID' % (kind, i))
@@ -141,6 +165,37 @@ def heading(m, roll, pitch):
     """Magnetic heading 0..360 deg from a field vector in FRD body axes, levelled with roll/pitch (rad)."""
     lv = mv(dcm(roll, pitch, 0.0), m)
     return math.degrees(math.atan2(-lv[1], lv[0])) % 360.0
+
+
+def north_east(lat, lon, lat0, lon0):
+    """Metres north and east of (lat0, lon0): local tangent plane on the WGS-84 ellipsoid, fine below a few km."""
+    a, e2 = 6378137.0, 0.00669437999014
+    w = math.sqrt(1.0 - e2 * math.sin(math.radians(lat0)) ** 2)
+    return math.radians(lat - lat0) * a * (1.0 - e2) / w ** 3, math.radians(lon - lon0) * a / w * math.cos(math.radians(lat0))
+
+
+def from_gravity(f):
+    """Body-to-world (north, east, down) rotation matrix of a board at rest, from the specific force its
+    accelerometer reads. An accelerometer cannot know the heading: the nose is put towards north (the top
+    side, when the nose points straight up or down)."""
+    n = vnorm(f)
+    if not n > 1e-6:
+        return None
+    d = [-c / n for c in f]                                    # world down, in body axes
+    ref = [1.0, 0.0, 0.0] if abs(d[0]) < 0.9 else [0.0, 0.0, -1.0]
+    dot = sum(r * c for r, c in zip(ref, d))
+    north = [r - dot * c for r, c in zip(ref, d)]
+    k = vnorm(north)
+    north = [c / k for c in north]
+    return [north, [d[1] * north[2] - d[2] * north[1], d[2] * north[0] - d[0] * north[2], d[0] * north[1] - d[1] * north[0]], d]
+
+
+def down_side(f):
+    """PX4's name for the pose (commander/calibration_routines.cpp, 5 m/s2 tolerance), None between poses."""
+    for name, axis, sign in (('back', 0, 1), ('front', 0, -1), ('left', 1, 1), ('right', 1, -1), ('up', 2, 1), ('down', 2, -1)):
+        if all(abs(f[i] - (sign * G if i == axis else 0.0)) < 5.0 for i in range(3)):
+            return name
+    return None
 
 
 def alt_isa(p_pa):
@@ -429,6 +484,7 @@ class Link:
         self.count, self.log = defaultdict(int), deque(maxlen=300)
         self.last_hb, self.armed, self.error, self.version = 0.0, False, None, ''
         self.cal_done, self.shell_fail, self._stop, self.mav = set(), 0, False, None
+        self.ext, self.cfg, self.gps0, self.tilt_acc = {}, {}, None, None   # externals seen, driver parameters, GPS origin, tilt from gravity
 
     # ---- connection
     def open(self, wait=15):
@@ -443,6 +499,11 @@ class Link:
         except Exception as e:
             raise LinkError('เปิด %s ไม่ได้ (%s): ปิด QGroundControl หรือโปรแกรม serial อื่นก่อน' % (port, e))
         self.port = port
+
+        def gone():                                         # a TCP link (the simulated board) closed by the other side:
+            raise ConnectionError('closed by the board')    # pymavlink would print "EOF on TCP socket" without end
+        if hasattr(self.mav, 'handle_eof'):
+            self.mav.handle_eof = self.mav.handle_disconnect = gone
         self._hb()
         if self.mav.wait_heartbeat(timeout=wait) is None:
             self.close()
@@ -513,8 +574,11 @@ class Link:
     # ---- threads
     def _io(self):
         last = 0.0
-        while not self._stop:
+        while not self._stop and not self.error:
             now = time.time()
+            if now - self.last_hb > 6.0:
+                self.error = 'การเชื่อมต่อหลุด (บอร์ดไม่ส่งข้อมูล)'
+                break
             try:
                 if now - last > 1.0:
                     self._hb()
@@ -532,9 +596,8 @@ class Link:
 
     def _poll(self):
         while not self._stop and not self.error:
-            c = self.calstate
-            if (c and c['state'] in ('prepare', 'sent', 'running')) or not self.topics:
-                time.sleep(0.1)
+            if not self.topics:                             # reading goes on during a calibration: `listener` only
+                time.sleep(0.1)                             # looks at uORB, and the picture of the board is needed then
                 continue
             began = time.time()
             for t in list(self.topics):
@@ -611,6 +674,19 @@ class Link:
             if r is not None:
                 with self.lock:
                     r['w'].append((m.time_usec, t, math.degrees(m.xgyro), math.degrees(m.ygyro), math.degrees(m.zgyro)))
+        elif ty == 'GPS_RAW_INT':
+            with self.lock:
+                self.ext['gps'] = True
+                self.push('gps', 'GPS', 'sats', t, float(m.satellites_visible) if m.satellites_visible != 255 else NAN)
+                self.push('gps', 'GPS', 'fix', t, float(m.fix_type))
+                if m.fix_type >= 2 and (m.lat or m.lon):
+                    lat, lon = m.lat / 1e7, m.lon / 1e7
+                    if self.gps0 is None:
+                        self.gps0 = (lat, lon, False)              # until the user sets one: the first fix
+                    n, e = north_east(lat, lon, self.gps0[0], self.gps0[1])
+                    for q, v in (('lat', lat), ('lon', lon), ('alt', m.alt / 1e3), ('north', n), ('east', e), ('dist', math.hypot(n, e)),
+                                 ('hdop', m.eph / 100.0 if m.eph != 65535 else NAN), ('speed', m.vel / 100.0 if m.vel != 65535 else NAN)):
+                        self.push('gps', 'GPS', q, t, v)
         elif ty in ('SCALED_PRESSURE', 'SCALED_PRESSURE2'):
             key = self.baro_inst.get(0 if ty == 'SCALED_PRESSURE' else 1)
             if key and m.press_abs > 0:
@@ -640,7 +716,7 @@ class Link:
         if kind == 'started':
             c.update(state='running', msg={'mag': 'จับบอร์ดในท่าใดท่าหนึ่งให้นิ่ง แล้วรอคำสั่งถัดไป',
                                            'gyro': 'วางบอร์ดนิ่ง ห้ามแตะ', 'accel': 'วางบอร์ดนิ่งทีละท่า ให้ครบ 6 ท่า',
-                                           'level': 'วางบอร์ดราบบนโต๊ะที่ได้ระดับ ห้ามแตะ'}.get(page, ''))
+                                           'level': 'วางบอร์ดราบบนโต๊ะที่ได้ระดับ ห้ามแตะ', 'airspeed': 'บังลมที่ pitot ไว้ แล้วรอ'}.get(page, ''))
         elif kind == 'progress':
             c['progress'] = min(v, 100)                     # accel reports 17 % per side: 102 after the sixth
         elif kind == 'pending':
@@ -674,6 +750,8 @@ class Link:
             c.update(state='failed', msg='ไม่สำเร็จ: %s' % fail_th(' / '.join(why + [v])))
         elif kind == 'cancelled':
             c.update(state='failed', msg='ยกเลิกแล้ว')
+        elif kind == 'info' and v:                          # the airspeed calibration talks in plain "[cal] ..." lines
+            c['msg'] = next(('%s  (%s)' % (th, v) for key, th in INFO_TH if key in v), v)
         elif kind == 'text' and v:
             c['msg'] = fail_th(v)
 
@@ -697,6 +775,8 @@ class Link:
                         self.push('accel', key, 'raw_' + ax, t, a[i])
                         self.push('accel', key, ax, t, ac[i])
                     roll, pitch = tilt(ac)
+                    if key == 'IMU1' or not self.seen.get('IMU1'):
+                        self.tilt_acc = (t, math.radians(roll), math.radians(pitch), key)
                     for q, v in (('norm', vnorm(ac)), ('roll', roll), ('pitch', pitch), ('temp', st.num(f.get('temperature_accel'))),
                                  ('noise', math.sqrt(max(sum(arr(f.get('var_accel')) or [NAN]), 0.0) / 3.0))):
                         self.push('accel', key, q, t, v)
@@ -721,6 +801,8 @@ class Link:
                         v = [st.num(f.get(a)) for a in 'xyz']
                         self.seen[key], self.ids[key] = True, (st.num(f.get('device_id')),)
                         self.detail[key] = 'error %d' % st.num(f.get('error_count'))
+                        if key == 'EXT':
+                            self.ext['extmag'] = True
                         for i, ax in enumerate('xyz'):
                             self.push('mag', key, 'raw_' + ax, t, v[i])
                         self.push('mag', key, 'B_raw', t, vnorm(v))
@@ -731,8 +813,8 @@ class Link:
                         for i, ax in enumerate('xyz'):
                             self.push('mag', key, ax, t, v[i])
                         self.push('mag', key, 'B', t, vnorm(v))
-                        fresh = self.att and t - self.att[0] < 1.0
-                        self.push('mag', key, 'heading', t, heading(v, self.att[1] if fresh else 0.0, self.att[2] if fresh else 0.0))
+                        ta = self.tilt_now(t)                  # gravity first: the EKF attitude can be off (Rev A, 2026-12-23)
+                        self.push('mag', key, 'heading', t, heading(v, ta[1] if ta else 0.0, ta[2] if ta else 0.0))
             elif topic == 'sensor_baro':
                 self.baro_inst = {}
                 for inst, f in parsed.items():
@@ -741,16 +823,90 @@ class Link:
                         self.baro_inst[inst] = key
                         self.seen[key], self.ids[key] = True, (st.num(f.get('device_id')),)
                         self.detail[key] = 'error %d' % st.num(f.get('error_count'))
+            elif topic == 'differential_pressure':
+                f = parsed.get(0) or {}
+                raw = st.num(f.get('differential_pressure_pa'))
+                if raw == raw:
+                    self.ext['airspeed'] = True
+                    self.push('airspeed', 'ASPD', 'dp_raw', t, raw)
+                    self.push('airspeed', 'ASPD', 'dp', t, raw - self.params.get('SENS_DPRES_OFF', 0.0))     # as the sensors module does
+                    self.push('airspeed', 'ASPD', 'temp', t, st.num(f.get('temperature')))
+            elif topic == 'airspeed':
+                f = parsed.get(0) or {}
+                self.push('airspeed', 'ASPD', 'ias', t, st.num(f.get('indicated_airspeed_m_s')))
+                self.push('airspeed', 'ASPD', 'tas', t, st.num(f.get('true_airspeed_m_s')))
+            elif topic == 'distance_sensor':
+                f = parsed.get(0) or {}
+                d = st.num(f.get('current_distance'))
+                if d == d:
+                    self.ext['range'] = True
+                    self.push('range', 'LIDAR', 'dist', t, d)
+                    self.push('range', 'LIDAR', 'quality', t, st.num(f.get('signal_quality')))
+            elif topic == 'battery_status':
+                for f in parsed.values():
+                    if f.get('connected') == 'True':           # without a power module PX4 publishes an empty battery
+                        v, i = st.num(f.get('voltage_v')), st.num(f.get('current_a'))
+                        self.ext['power'] = True
+                        for q, x in (('v', v), ('i', i), ('w', v * i)):
+                            self.push('power', 'PM', q, t, x)
+                        break
+            elif topic == 'sensor_gps':
+                f = parsed.get(0) or {}
+                if f:
+                    self.ext['gps'] = True
+                    self.push('gps', 'GPS', 'eph', t, st.num(f.get('eph')))
+                    self.push('gps', 'GPS', 'epv', t, st.num(f.get('epv')))
+
+    def tilt_now(self, t):
+        """(time, roll, pitch) in radians: from gravity when an IMU was read in the last 1.5 s, else from the EKF."""
+        if self.tilt_acc and t - self.tilt_acc[0] < 1.5:
+            return self.tilt_acc
+        return self.att if self.att and t - self.att[0] < 1.0 else None
 
     def scan(self):
-        """Which of the five parts PX4 sees, its version, and the stored calibration."""
+        """Which of the five parts PX4 sees, what is plugged in, its version, and the stored calibration."""
         self.seen = {p['key']: False for p in st.PARTS}
-        for t in ('vehicle_imu_status', 'sensor_mag', 'sensor_baro'):
+        self.ext = {k: False for k in EXT_NAME}
+        self.read_params()                                  # first: the airspeed offset is used while reading
+        for t in ('vehicle_imu_status', 'sensor_mag', 'sensor_baro', 'sensor_gps', 'differential_pressure', 'distance_sensor', 'battery_status'):
             self.on_topic(t, st.parse_listener(self.shell('listener ' + t, 6)), time.time())
         m = re.search(r'PX4 version: (.+)', st.clean(self.shell('ver all', 6)))
         self.version = m.group(1).strip() if m else ''
-        self.read_params()
+        self.cfg = {}
+        for name, _, _ in ENABLE.values():                  # absent from a firmware built without the driver
+            v = self.get_param(name, tries=2)
+            if v is not None:
+                self.cfg[name] = v
         return self.seen
+
+    def set_param(self, name, value):
+        """Write one INT32 parameter over MAVLink and wait for PX4 to echo it."""
+        raw = struct.unpack('<f', struct.pack('<i', int(value)))[0]
+        for _ in range(3):
+            with self._pv_cv:
+                self._pv.pop(name, None)
+            with self._tx:
+                self.mav.mav.param_set_send(self.tsys, 1, name.encode(), raw, 6)
+            end = time.time() + 1.0
+            with self._pv_cv:
+                while name not in self._pv and time.time() < end:
+                    self._pv_cv.wait(0.05)
+                if self._pv.get(name) == float(int(value)):
+                    return True
+        return False
+
+    def enable_driver(self, page):
+        """Set the parameter that makes PX4 start this sensor's driver, save, reboot. The link ends with the reboot."""
+        name, value, what = ENABLE[page]
+        if not self.set_param(name, value):
+            raise LinkError('ตั้ง %s = %d ไม่สำเร็จ (firmware นี้อาจไม่มี driver ของ %s)' % (name, value, what))
+        self.shell('param save', 10)
+        if self.session is not None:
+            self.session.log_cal('\n===== %s  %s = %d (driver: %s), then reboot' % (
+                datetime.datetime.now().isoformat(timespec='seconds'), name, value, what))
+        self._send_serial('reboot\n')                       # no answer comes back: the board restarts
+        time.sleep(0.4)
+        self.error = 'บอร์ดกำลัง reboot หลังเปิด driver'
 
     def get_param(self, name, tries=3):
         for _ in range(tries):
@@ -811,16 +967,83 @@ class Link:
     def zero_state(self, page):
         if page == 'baro':
             return 'tare' if self.tare else 'no'
+        if page == 'gps':
+            return 'tare' if self.gps0 and self.gps0[2] else 'first fix'
+        if page in ('range', 'power'):
+            return ''
         if page in self.cal_done:
             return 'this session'
+        if page == 'airspeed':
+            return 'stored' if abs(self.params.get('SENS_DPRES_OFF', 0.0)) > 0.0 else 'no'
         ids = [d for k in ('IMU1', 'IMU2', 'MAG') for d in self.ids.get(k, ()) if (k == 'MAG') == (page == 'mag')]
         return self.cal.zero_state(page, ids)
 
     # ---- set zero
-    def set_tare(self):
+    def set_tare(self, page='baro'):
+        """Barometer: the pressure now becomes height zero. GPS: the mean position of the last 5 s becomes the origin."""
+        now = time.time()
         with self.lock:
-            self.tare = {k: v[1] for k, v in self.baro_last.items() if time.time() - v[0] < 2.0}
+            if page == 'gps':
+                pts = [[v for t, v in self.series.get(('gps', 'GPS', q), ()) if now - t < 5.0] for q in ('lat', 'lon')]
+                if pts[0] and pts[1]:
+                    self.gps0 = (sum(pts[0]) / len(pts[0]), sum(pts[1]) / len(pts[1]), True)
+                return self.gps0 if self.gps0 and self.gps0[2] else None
+            self.tare = {k: v[1] for k, v in self.baro_last.items() if now - v[0] < 2.0}
         return self.tare
+
+    # ---- the 3-D picture
+    def last(self, page, chip, qtys, age=2.0):
+        """The newest value of each quantity of one chip, or None when one is missing or older than `age`."""
+        now, out = time.time(), []
+        with self.lock:
+            for q in qtys:
+                s = self.series.get((page, chip, q))
+                if not s or now - s[-1][0] > age:
+                    return None
+                out.append(s[-1][1])
+        return out
+
+    def scene(self, page):
+        """What the picture of a page shows, or None: R = body-to-world matrix of the board drawn solid and where
+        it comes from, ghost = a second attitude drawn as an outline, vec = one arrow in world axes (name, vector,
+        length 0..1), lines = text. Compass, gyro and accel pages: the board as gravity says it lies; level page:
+        the board as EKF2 says, with gravity's answer as the outline."""
+        if page not in ('mag', 'gyro', 'accel', 'level'):
+            return None
+        now = time.time()
+        key = next((k for k in ('IMU1', 'IMU2') if self.last('accel', k, 'xyz')), None)
+        acc = self.last('accel', key, 'xyz') if key else None
+        Ra = from_gravity(acc) if acc else None
+        att = self.att if self.att and now - self.att[0] < 1.0 else None
+        Re = dcm(att[1], att[2], 0.0) if att else None
+        out = dict(R=Ra, src='gravity (%s)' % key if Ra else '', ghost=Re, ghost_src='EKF2' if Re else '', vec=None, lines=[])
+        if acc:
+            r, p = tilt(acc)
+            side = down_side(acc)
+            out['lines'] += ['gravity: roll %+.1f  pitch %+.1f deg' % (r, p),
+                             'PX4 เรียกท่านี้ว่า: %s' % ('%s (%s)' % (SIDE_TH[side], side) if side else 'อยู่ระหว่างท่า')]
+        if att:
+            out['lines'].append('EKF2:    roll %+.1f  pitch %+.1f deg' % (math.degrees(att[1]), math.degrees(att[2])))
+        if page == 'level':
+            out.update(R=Re, src='EKF2' if Re else '', ghost=Ra, ghost_src='gravity (%s)' % key if Ra else '')
+        elif page == 'gyro' and key:
+            w = self.last('gyro', key, 'xyz')
+            R = Ra or Re
+            if w and R:
+                rate = vnorm(w)
+                out['vec'] = ('rate', mv(R, [c / rate for c in w]) if rate > 0.5 else [0.0, 0.0, 0.0], min(rate / 90.0, 1.0))
+                out['lines'].append('rate %.2f deg/s%s' % (rate, '' if rate > 0.5 else '  (นิ่ง)'))
+        elif page == 'mag':
+            chip = next((c for c in ('EXT', 'MAG') if self.last('mag', c, 'xyz')), None)
+            m = self.last('mag', chip, 'xyz') if chip else None
+            ta = self.tilt_now(now)
+            if m and ta:
+                h = heading(m, ta[1], ta[2])
+                R = dcm(ta[1], ta[2], math.radians(h))
+                b = mv(R, m)
+                out.update(R=R, src='gravity + compass (%s)' % chip, ghost=None, ghost_src='', vec=('B', [c / (vnorm(b) or 1.0) for c in b], 1.0))
+                out['lines'].append('heading %.1f deg   |B| %.3f G   dip %+.1f deg' % (h, vnorm(m), math.degrees(math.atan2(b[2], math.hypot(b[0], b[1])))))
+        return out if out['R'] or out['ghost'] else None
 
     def start_cal(self, page):
         self.calstate = dict(page=page, state='prepare', progress=0, done=[], pending=[], side=None, log=[], tries=0,
@@ -953,7 +1176,7 @@ def selftest():
     check('calibration messages of PX4 are recognised', ev == want, '' if ev == want else ev)
     bits = struct.unpack('<f', struct.pack('<i', 2621450))[0]
     check('an INT32 parameter is read from its bits, a float as it is', param_number(bits, 6) == 2621450.0 and param_number(0.25, 9) == 0.25)
-    check('parameter names cover 4 slots of gyro, accel and compass', len(param_names()) == 4 + 4 * (4 + 7 + 7) and 'CAL_ACC3_ZSCALE' in param_names())
+    check('parameter names cover 4 slots of gyro, accel and compass', len(param_names()) == 5 + 4 * (4 + 7 + 7) and 'CAL_ACC3_ZSCALE' in param_names())
     p = {'CAL_GYRO0_ID': 2621450.0, 'CAL_GYRO0_XOFF': 0.0052}
     check('listener array', arr('[0.00520, -0.00350, 0.00210]') == [0.0052, -0.0035, 0.0021])
     c = CalParams(dict(p, CAL_GYRO0_YOFF=-0.0035, CAL_GYRO0_ZOFF=0.0021, SENS_BOARD_X_OFF=0.0))
@@ -979,6 +1202,21 @@ def selftest():
     got = [z.zero_state('accel', [5]), z.zero_state('gyro', [5]), z.zero_state('mag', [9]), z.zero_state('mag', [7]), z.zero_state('level', [])]
     check('set zero state: an ID alone is nothing, offsets with scale 1 are PX4\'s own estimate',
           got == ['offset only', 'stored', 'no', 'stored', 'no'], got)
+    n, e = north_east(13.7501, 100.5002, 13.75, 100.50)
+    check('GPS: 0.0001 deg north and 0.0002 deg east at Bangkok are 11.06 m and 21.63 m', abs(n - 11.06) < 0.02 and abs(e - 21.63) < 0.03, (n, e))
+    R = from_gravity([0.0, 0.0, -G])
+    good = R == [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    tilted = tv(dcm(math.radians(20), math.radians(-35), 0.0), [0.0, 0.0, -G])      # what a board at roll 20, pitch -35 reads
+    R = from_gravity(tilted)
+    good &= all(abs(a - b) < 1e-9 for ra, rb in zip(R, dcm(math.radians(20), math.radians(-35), 0.0)) for a, b in zip(ra, rb))
+    check('picture: the attitude rebuilt from gravity is the attitude (yaw 0)', good, R)
+    poses = [down_side(v) for v in ([0, 0, -G], [0, 0, G], [-G, 0, 0], [G, 0, 0], [0, G, 0], [0, -G, 0], [5, 5, -5])]
+    check('picture: the six poses carry PX4\'s names', poses == ['down', 'up', 'front', 'back', 'left', 'right', None], poses)
+    R = from_gravity([-G, 0.0, 0.0])
+    check('picture: nose down is drawn nose down', R is not None and abs(mv(R, [1.0, 0.0, 0.0])[2] - 1.0) < 1e-9)
+    ev = [cal_event(x) for x in ('[cal] calibration started: 2 airspeed', '[cal] Ensure sensor is not measuring wind',
+                                 '[cal] Positive pressure: OK (63 Pa)', '[cal] calibration done: airspeed')]
+    check('airspeed calibration messages', [k for k, _ in ev] == ['started', 'info', 'info', 'done'] and ev[1][1].startswith('Ensure'), ev)
     check('ISA altitude: 1 hPa near sea level is about 8.3 m', abs((alt_isa(101225.0) - alt_isa(101325.0)) - 8.32) < 0.05,
           alt_isa(101225.0) - alt_isa(101325.0))
     s = stats([1.0, 2.0, 3.0, 4.0])
@@ -1033,7 +1271,8 @@ def main():
     for o in ('--out', '--secs', '--qty', '--ref', '--cond'):
         if opt(o) in args:
             args.remove(opt(o))
-    if not args or args[0] not in ('status', 'cal', 'test', 'turn') or (args[0] in ('cal', 'test') and (len(args) < 2 or args[1] not in PAGES)):
+    need = {'cal': CAL, 'test': PAGES, 'enable': ENABLE}
+    if not args or args[0] not in ('status', 'cal', 'test', 'turn', 'enable') or (args[0] in need and (len(args) < 2 or args[1] not in need[args[0]])):
         print(__doc__)
         raise SystemExit(2)
     session = Session(opt('--out', '.')) if args[0] != 'status' else None
@@ -1050,7 +1289,9 @@ def main():
             for p in st.PARTS:
                 print('  %-5s %s %-9s %-9s  %s  %s' % (p['key'], p['ref'], p['chip'], p['where'], 'seen' if link.seen.get(p['key']) else 'NOT SEEN',
                                                        link.detail.get(p['key'], '')))
-            print('set zero stored: ' + '  '.join('%s=%s' % (pg, link.zero_state(pg)) for pg in PAGES))
+            print('external: ' + '  '.join('%s=%s' % (EXT_NAME[k], 'seen' if link.ext.get(k) else 'no') for k in EXT_NAME) +
+                  '   drivers: ' + '  '.join('%s=%s' % (n, fnum(link.cfg.get(n)) or '?') for n, _, _ in ENABLE.values()))
+            print('set zero stored: ' + '  '.join('%s=%s' % (pg, link.zero_state(pg)) for pg in CAL))
             print(link.params_text)
         elif args[0] == 'cal':
             link.start_cal(args[1])
@@ -1060,6 +1301,9 @@ def main():
             if session.backup:
                 print('old values saved: %s' % session.backup)
             code = 0 if good else 1
+        elif args[0] == 'enable':
+            link.enable_driver(args[1])
+            print('%s = %d saved, board rebooting: wait 15 s, then run `status`' % ENABLE[args[1]][:2])
         elif args[0] == 'test':
             page, secs = args[1], float(opt('--secs', '10'))
             if page == 'baro':

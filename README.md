@@ -41,11 +41,15 @@ No PX4 tree needed. Run on the real board from Linux. On Windows and macOS the w
 against a simulated board (`tools/e2e_sim.py`); the USB serial driver of those systems is the one part not exercised.
 
 Sensor bench (Linux desktop): `python3 tools/sensor_bench.py --out <folder>`, or `--demo` to try it on the simulated
-board. One page per sensor type in QGroundControl's order (Compass, Gyroscope, Accelerometer, Level Horizon, then
-Barometer): live readings per chip, **Set zero** (the PX4 calibration QGC runs; it writes `CAL_*` / `SENS_BOARD_*_OFF`
-to the board after saving the old values to a file) and **Test** (N seconds -> mean, sigma, error against the real value
-you type in). Every test adds rows to `results.csv` and one figure to `plots/`. Needs python3-gi (GTK 3) and matplotlib.
-The same measurements without a window: `python3 tools/sensor_link.py status | cal <type> | test <type> | turn`.
+board. One page per sensor type in QGroundControl's order (Compass, Gyroscope, Accelerometer, Level Horizon, Airspeed),
+then Barometer and the external sensors (GPS, rangefinder, power module; an external compass shows up on the Compass
+page): live readings per chip, **Set zero** (the PX4 calibration QGC runs; it writes `CAL_*` / `SENS_BOARD_*_OFF` /
+`SENS_DPRES_OFF` to the board after saving the old values to a file) and **Test** (N seconds -> mean, sigma, error against
+the real value you type in). Every test adds rows to `results.csv` and one figure to `plots/`. The compass, gyro, accel
+and level pages draw the board in 3-D as the sensors say it lies (solid = gravity or EKF2, dashed = the other one), with
+PX4's name for the pose. Airspeed (MS4525DO) and rangefinder (TF-Luna) drivers are off by default: their pages offer a
+button that sets the parameter and reboots. Needs python3-gi (GTK 3) and matplotlib.
+The same measurements without a window: `python3 tools/sensor_link.py status | cal <type> | test <type> | turn | enable <type>`.
 
 ## Licences
 

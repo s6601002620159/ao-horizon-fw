@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """AO-Horizon Sensor Test: the window. One page per sensor type, in QGroundControl's calibration order
-(Compass, Gyroscope, Accelerometer, Level Horizon, then Barometer). On each page: the live readings
-per chip, a "Set zero" button (the PX4 calibration QGC runs) and a "Test" button that records for N
-seconds, compares with the real value typed in, and writes a row per quantity to results.csv plus a PNG.
+(Compass, Gyroscope, Accelerometer, Level Horizon, Airspeed), then Barometer and the external sensors
+(GPS, rangefinder, power module). On each page: the live readings per chip, a "Set zero" button (the PX4
+calibration QGC runs) where there is one, and a "Test" button that records for N seconds, compares with
+the real value typed in, and writes a row per quantity to results.csv plus a PNG. The compass, gyro,
+accel and level pages also draw the board in 3-D as the sensors say it lies.
 
   python3 tools/sensor_bench.py                 the board on USB
   python3 tools/sensor_bench.py --demo          no board: a simulated one (tools/fake_board.py)
@@ -13,7 +15,7 @@ seconds, compares with the real value typed in, and writes a row per quantity to
 Needs GTK 3 through PyGObject (python3-gi, part of Ubuntu desktop) and matplotlib for the PNG files;
 Linux only. All the measuring is in tools/sensor_link.py, which also runs from the command line.
 """
-import os, signal, subprocess, sys, threading, time
+import math, os, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,22 +26,30 @@ try:
     import gi
     gi.require_version('Gtk', '3.0')
     gi.require_version('Gdk', '3.0')                        # GTK 4 is installed too: name the version of both
-    from gi.repository import Gtk, Gdk, GdkPixbuf, GLib  # noqa: E402
+    gi.require_version('PangoCairo', '1.0')
+    from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango, PangoCairo  # noqa: E402
 except (ImportError, ValueError) as e:
     raise SystemExit('This window needs GTK 3 for Python (Ubuntu: sudo apt install python3-gi gir1.2-gtk-3.0). %s' % e)
 
 V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL
-NUM = dict(zip(sl.PAGES, '①②③④⑤'))
+NUM = dict(zip(sl.PAGES, '①②③④⑤⑥⑦⑧⑨'))
+TARE = {'baro': 'Tare: ตั้งจุดศูนย์ความสูงตรงนี้', 'gps': 'Tare: ตั้งจุดอ้างอิงตำแหน่งตรงนี้'}        # zero kept in this program only
 PART = {p['key']: '%s %s' % (p['ref'], p['chip']) for p in st.PARTS}
 ZERO_TH = {'no': 'ยังไม่เคย set zero', 'stored': 'มีค่า set zero เก็บอยู่ในบอร์ด', 'this session': 'set zero แล้วในรอบนี้', 'tare': 'ตั้งจุด tare แล้ว',
-           'offset only': 'บอร์ดมีแค่ offset ที่ PX4 ประมาณเอง (scale = 1): ยังไม่ได้ set zero แบบ 6 ท่า'}
+           'offset only': 'บอร์ดมีแค่ offset ที่ PX4 ประมาณเอง (scale = 1): ยังไม่ได้ set zero แบบ 6 ท่า',
+           'first fix': 'จุดอ้างอิง = fix แรกหลังเชื่อมต่อ'}
 ZERO_NAME = {'mag': 'Compass calibration', 'gyro': 'Gyroscope calibration', 'accel': 'Accelerometer calibration',
-             'level': 'Level Horizon calibration'}
+             'level': 'Level Horizon calibration', 'airspeed': 'Airspeed calibration'}
 HOWTO = {'mag': 'จับบอร์ดทีละท่าให้ครบ 6 ท่า แต่ละท่า: ถือนิ่งจน PX4 เห็นท่า แล้วหมุนรอบแกนตั้งช้า ๆ (ท่าละราว 7 วินาที) ทำให้ห่าง laptop และเหล็ก',
          'gyro': 'วางบอร์ดบนโต๊ะให้นิ่ง ห้ามแตะจนเสร็จ',
          'accel': 'วางบอร์ดนิ่งทีละท่าให้ครบ 6 ท่า (ราบ, คว่ำ, หัวลง, หัวขึ้น, ตะแคงซ้าย, ตะแคงขวา) PX4 รอได้ท่าละ 90 วินาที',
          'level': 'วางบอร์ดราบบนโต๊ะที่ได้ระดับจริง ค่าที่ได้คือศูนย์ของผิวที่วาง',
-         'baro': 'barometer ไม่มีขั้น set zero ใน QGC (PX4 ต้องใช้ GPS) ปุ่มนี้ตั้งจุดศูนย์ความสูงในโปรแกรมเท่านั้น ไม่เขียนลงบอร์ด'}
+         'baro': 'barometer ไม่มีขั้น set zero ใน QGC (PX4 ต้องใช้ GPS) ปุ่มนี้ตั้งจุดศูนย์ความสูงในโปรแกรมเท่านั้น ไม่เขียนลงบอร์ด',
+         'airspeed': 'ขั้นแรกบังลมที่ pitot ไว้ราว 10 วินาที (ห้ามมีลมเข้า) จากนั้นโปรแกรมจะบอกให้เป่าลมเข้าด้านหน้า pitot เพื่อเช็คว่าต่อท่อถูกด้าน',
+         'gps': 'GPS ไม่มีขั้น set zero ปุ่มนี้ตั้งจุดอ้างอิงตำแหน่งในโปรแกรม (ค่าเฉลี่ย 5 วินาทีล่าสุด ไม่เขียนลงบอร์ด) ใช้วัดระยะที่ย้ายเสาอากาศ ต้องอยู่กลางแจ้ง',
+         'range': 'ไม่มีขั้น set zero: หัน lidar ให้ตั้งฉากกับผนังหรือพื้น วัดระยะจริงด้วยตลับเมตร แล้วกรอกในช่อง ค่าจริง',
+         'power': 'ไม่มีขั้น set zero: วัดแรงดันจริงที่ขั้วแบตด้วยมัลติมิเตอร์ (และกระแสด้วย clamp meter ถ้ามี) แล้วกรอกในช่อง ค่าจริง'}
+X_COL, Y_COL, Z_COL, V_COL = (0.925, 0.275, 0.278), (0.0, 0.541, 0.090), (0.145, 0.490, 0.878), (0.416, 0.298, 0.886)
 CSS = b"""
 .title { font-size: 17pt; font-weight: 700; }
 .value { font-family: monospace; font-size: 12pt; }
@@ -59,7 +69,7 @@ def label(text='', cls=None, xalign=0.0, wrap=False):
             w.get_style_context().add_class(c)
     if wrap:
         w.set_line_wrap(True)
-        w.set_max_width_chars(90)
+        w.set_max_width_chars(70)
     return w
 
 
@@ -89,6 +99,147 @@ def table(cols, numeric):
 NUMERIC = ('mean', 'sigma', 'n', 'Hz', 'ค่าจริง', 'error', '% error', '#')
 
 
+class View3D(Gtk.DrawingArea):
+    """The board drawn in 3-D as a page's sensors say it lies (sensor_link.Link.scene): a flat box with the
+    silkscreen arrow on its top side (a cross on the bottom side), its body axes X nose / Y right / Z down,
+    a horizon ring with north, one extra arrow (magnetic field, turn rate) and, as a dashed outline, a
+    second attitude to compare with. World axes are north-east-down; the camera stands behind the board,
+    a little to its right and above, so with the nose to the north the arrow points away from the viewer."""
+    AZ, EL = -0.42, 0.52                                     # camera: turned 24 degrees, raised 30 degrees
+    HX, HY, HZ = 1.0, 0.95, 0.07                            # half size of the board: nose, right, down
+
+    def __init__(self):
+        super().__init__()
+        self.scene = None
+        self.set_size_request(350, 330)
+        self.connect('draw', self.on_draw)
+
+    def set_scene(self, scene):
+        self.scene = scene
+        self.queue_draw()
+
+    def project(self, v, w, h):
+        """World (north, east, down) -> (x, y on the widget, depth towards the viewer)."""
+        ca, sa, ce, se = math.cos(self.AZ), math.sin(self.AZ), math.cos(self.EL), math.sin(self.EL)
+        n, e, up = v[0] * ca + v[1] * sa, -v[0] * sa + v[1] * ca, -v[2]
+        k = min(w, h) / 4.6
+        return w / 2 + e * k, h * 0.47 - (up * ce + n * se) * k, up * se - n * ce
+
+    def text(self, cr, x, y, s, rgb=(0.1, 0.1, 0.1), size=9, bold=False):
+        lay = PangoCairo.create_layout(cr)
+        lay.set_font_description(Pango.FontDescription('Sans %s%d' % ('Bold ' if bold else '', size)))
+        lay.set_text(s, -1)
+        cr.set_source_rgb(*rgb)
+        cr.move_to(x, y)
+        PangoCairo.show_layout(cr, lay)
+
+    def path(self, cr, pts, close=False):
+        cr.move_to(pts[0][0], pts[0][1])
+        for q in pts[1:]:
+            cr.line_to(q[0], q[1])
+        if close:
+            cr.close_path()
+
+    def arrow(self, cr, w, h, tip, rgb, name, width=2.5):
+        a, b = self.project([0.0, 0.0, 0.0], w, h), self.project(tip, w, h)
+        cr.set_source_rgb(*rgb)
+        cr.set_line_width(width)
+        self.path(cr, [a, b])
+        cr.stroke()
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d > 6:
+            ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
+            self.path(cr, [b, (b[0] - 9 * ux + 4 * uy, b[1] - 9 * uy - 4 * ux), (b[0] - 9 * ux - 4 * uy, b[1] - 9 * uy + 4 * ux)], True)
+            cr.fill()
+        self.text(cr, b[0] + 5, b[1] - 8, name, rgb, 9, True)
+
+    def on_draw(self, _w, cr):
+        w, h, sc = self.get_allocated_width(), self.get_allocated_height(), self.scene
+        cr.set_source_rgb(1, 1, 1)
+        cr.paint()
+        if not sc or not (sc['R'] or sc['ghost']):
+            self.text(cr, 14, h / 2 - 8, 'รอค่าจาก sensor…', (0.4, 0.4, 0.4), 10)
+            return False
+        R = sc['R']
+        body = lambda p: self.project(sl.mv(R, p), w, h)
+        # horizon ring with north; the far half now, the near half after the board
+        ring = [(1.95 * math.cos(a), 1.95 * math.sin(a), 0.0) for a in [math.radians(7.5 * i) for i in range(49)]]
+        pr = [self.project(p, w, h) for p in ring]
+
+        def half(near):
+            cr.set_source_rgb(0.76, 0.76, 0.76)
+            cr.set_line_width(1.2)
+            for a, b in zip(pr, pr[1:]):
+                if ((a[2] + b[2]) / 2 > 0) == near:
+                    self.path(cr, [a, b])
+                    cr.stroke()
+        half(False)
+        nt = self.project((2.2, 0.0, 0.0), w, h)
+        self.text(cr, nt[0] - 5, nt[1] - 8, 'N', (0.4, 0.4, 0.4), 10, True)
+        # arrows: those pointing away from the viewer first (the board then hides their near end)
+        arrows = []
+        if R:
+            arrows = [(sl.mv(R, (1.75, 0, 0)), X_COL, 'X หัว'), (sl.mv(R, (0, 1.6, 0)), Y_COL, 'Y ขวา'), (sl.mv(R, (0, 0, 1.25)), Z_COL, 'Z ล่าง')]
+        for tip, rgb, name in arrows:
+            if self.project(tip, w, h)[2] <= 0:
+                self.arrow(cr, w, h, tip, rgb, name)
+        if R:
+            x, y, z = self.HX, self.HY, self.HZ
+            faces = [((0, 0, -1), [(x, y, -z), (x, -y, -z), (-x, -y, -z), (-x, y, -z)], (0.12, 0.55, 0.33)),      # top: solder mask green
+                     ((0, 0, 1), [(x, y, z), (-x, y, z), (-x, -y, z), (x, -y, z)], (0.22, 0.30, 0.36)),          # bottom
+                     ((1, 0, 0), [(x, y, -z), (x, y, z), (x, -y, z), (x, -y, -z)], (0.93, 0.28, 0.28)),          # nose edge
+                     ((-1, 0, 0), [(-x, y, -z), (-x, -y, -z), (-x, -y, z), (-x, y, z)], (0.62, 0.55, 0.36)),
+                     ((0, 1, 0), [(x, y, -z), (-x, y, -z), (-x, y, z), (x, y, z)], (0.62, 0.55, 0.36)),
+                     ((0, -1, 0), [(x, -y, -z), (x, -y, z), (-x, -y, z), (-x, -y, -z)], (0.62, 0.55, 0.36))]
+            for normal, quad, rgb in faces:
+                nw = sl.mv(R, normal)
+                if self.project(nw, w, h)[2] <= 0:           # faces away from the viewer
+                    continue
+                shade = 0.82 + 0.18 * max(0.0, -nw[2])       # lit from above
+                cr.set_source_rgb(*[c * shade for c in rgb])
+                self.path(cr, [body(q) for q in quad], True)
+                cr.fill_preserve()
+                cr.set_source_rgb(1, 1, 1)
+                cr.set_line_width(1.0)
+                cr.stroke()
+                cr.set_source_rgb(1, 1, 1)
+                cr.set_line_width(2.2)
+                if normal == (0, 0, -1):                     # the silkscreen arrow
+                    e = -z - 0.001
+                    self.path(cr, [body((-0.55, 0, e)), body((0.6, 0, e))])
+                    cr.stroke()
+                    self.path(cr, [body((0.78, 0, e)), body((0.45, 0.2, e)), body((0.45, -0.2, e))], True)
+                    cr.fill()
+                elif normal == (0, 0, 1):                    # bottom side: a cross
+                    for a, b in (((-0.5, -0.5, z), (0.5, 0.5, z)), ((-0.5, 0.5, z), (0.5, -0.5, z))):
+                        self.path(cr, [body(a), body(b)])
+                        cr.stroke()
+        half(True)
+        for tip, rgb, name in arrows:
+            if self.project(tip, w, h)[2] > 0:
+                self.arrow(cr, w, h, tip, rgb, name)
+        if sc.get('vec') and sc['vec'][2] > 0.02:            # the measured vector: always on top, it is what the page is about
+            name, v, length = sc['vec']
+            self.arrow(cr, w, h, [c * 1.85 * length for c in v], V_COL, name, 3.0)
+        G = sc.get('ghost')
+        if G:                                                # the second attitude: outline of the top side and its nose line
+            x, y, z = self.HX, self.HY, -self.HZ
+            cr.set_source_rgb(0.2, 0.2, 0.2)
+            cr.set_line_width(1.6)
+            cr.set_dash([5, 4])
+            self.path(cr, [self.project(sl.mv(G, q), w, h) for q in ((x, y, z), (x, -y, z), (-x, -y, z), (-x, y, z))], True)
+            cr.stroke()
+            self.path(cr, [self.project(sl.mv(G, q), w, h) for q in ((0, 0, z), (1.45, 0, z))])
+            cr.stroke()
+            cr.set_dash([])
+        self.text(cr, 8, 6, 'ทึบ: %s' % sc['src'] if R else '', (0.1, 0.1, 0.1), 9, True)
+        if G:
+            self.text(cr, 8, 22, 'เส้นประ: %s' % sc['ghost_src'], (0.3, 0.3, 0.3), 9)
+        for i, line in enumerate(sc['lines'][-4:]):
+            self.text(cr, 8, h - 16 * (len(sc['lines'][-4:]) - i) - 4, line, (0.15, 0.15, 0.15), 9)
+        return False
+
+
 class Page:
     COLS = ['chip', 'ปริมาณ', 'หน่วย', 'mean', 'sigma', 'n', 'Hz', 'ค่าจริง', 'error', '% error']
 
@@ -104,16 +255,25 @@ class Page:
         box.pack_start(head, False, False, 0)
         self.missing = label('', 'warn', wrap=True)
         box.pack_start(self.missing, False, False, 0)
+        self.enable_btn = None
+        if page in sl.ENABLE:                               # PX4 starts this driver only when a parameter says so
+            self.enable_btn = Gtk.Button(label='เปิด driver: ตั้ง %s = %d แล้ว reboot บอร์ด' % sl.ENABLE[page][:2])
+            self.enable_btn.set_halign(Gtk.Align.START)
+            self.enable_btn.set_no_show_all(True)
+            self.enable_btn.connect('clicked', lambda *_: self.on_enable())
+            box.pack_start(self.enable_btn, False, False, 0)
 
         self.live = Gtk.Grid(column_spacing=28, row_spacing=3)
         box.pack_start(frame('ค่าที่อ่านได้ตอนนี้ (ค่าเฉลี่ย 3 วินาที ± sigma)', self.live), False, False, 0)
 
         z = Gtk.Box(orientation=V, spacing=8)
         row = Gtk.Box(orientation=H, spacing=10)
-        self.zero_btn = Gtk.Button(label='Set zero: ' + ZERO_NAME[page] if page != 'baro' else 'Tare: ตั้งจุดศูนย์ความสูงตรงนี้')
-        self.zero_btn.get_style_context().add_class('suggested-action')
-        self.zero_btn.connect('clicked', lambda *_: self.on_zero())
-        row.pack_start(self.zero_btn, False, False, 0)
+        self.zero_btn = None
+        if page in sl.CAL or page in TARE:
+            self.zero_btn = Gtk.Button(label='Set zero: ' + ZERO_NAME[page] if page in sl.CAL else TARE[page])
+            self.zero_btn.get_style_context().add_class('suggested-action')
+            self.zero_btn.connect('clicked', lambda *_: self.on_zero())
+            row.pack_start(self.zero_btn, False, False, 0)
         self.cancel_btn = Gtk.Button(label='ยกเลิก')
         self.cancel_btn.connect('clicked', lambda *_: self.app.link and self.app.link.cancel_cal())
         self.cancel_btn.set_no_show_all(True)
@@ -129,7 +289,7 @@ class Page:
         z.pack_start(self.hint, False, False, 0)
         self.bar = Gtk.ProgressBar()
         self.sides = {}
-        if page != 'baro':
+        if page in sl.CAL:
             z.pack_start(self.bar, False, False, 0)
         if page in ('mag', 'accel'):
             g = Gtk.Grid(column_spacing=30, row_spacing=2)
@@ -140,14 +300,26 @@ class Page:
         self.changed = label('', 'dim', wrap=True)
         self.changed.set_selectable(True)
         z.pack_start(self.changed, False, False, 0)
-        box.pack_start(frame('Set zero' if page != 'baro' else 'Tare (ในโปรแกรม)', z), False, False, 0)
+        zf = frame('Set zero' if page in sl.CAL else 'Tare (ในโปรแกรม)' if page in TARE else 'วิธีวัด', z)
+        self.view = None
+        if page in ('mag', 'gyro', 'accel', 'level'):       # the picture sits beside the calibration it helps with
+            self.view = View3D()
+            f = Gtk.Frame(label=' ภาพ 3D: บอร์ดตามที่ sensor อ่านได้ ')
+            self.view.set_property('margin', 6)
+            f.add(self.view)
+            mid = Gtk.Box(orientation=H, spacing=12)
+            mid.pack_start(zf, True, True, 0)
+            mid.pack_start(f, False, False, 0)
+            box.pack_start(mid, False, False, 0)
+        else:
+            box.pack_start(zf, False, False, 0)
 
         t = Gtk.Grid(column_spacing=10, row_spacing=8)
         self.qty = Gtk.ComboBoxText()
         for key, lab, unit, _ in sl.QTY[page]:
             self.qty.append(key, '%s  [%s]' % (lab, unit))
         self.qty.set_active(0)
-        self.cond = Gtk.Entry(placeholder_text='เช่น วางราบ / เอียง 30° / ยกสูง 1 m', width_chars=30)
+        self.cond = Gtk.Entry(placeholder_text='เช่น วางราบ / เอียง 30° / ยกสูง 1 m', width_chars=26)
         self.ref = Gtk.Entry(placeholder_text='เว้นว่างได้', width_chars=12)
         self.secs = Gtk.SpinButton.new_with_range(1, 300, 1)
         self.secs.set_value(10)
@@ -184,7 +356,7 @@ class Page:
         res.pack_start(view, False, False, 0)
         box.pack_start(frame('ผลของ test ล่าสุด', res), False, False, 0)
         self.widget = Gtk.ScrolledWindow()
-        self.widget.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.widget.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.widget.add(box)
 
     # ---- live table
@@ -212,13 +384,27 @@ class Page:
         for (chip, key), (w, d) in self.cells.items():
             v = live.get((chip, key))
             w.set_text('–' if v is None else '%.*f%s' % (d, v[1], ' ± %.*f' % (d + 1, v[2]) if v[2] == v[2] else ''))
-        self.missing.set_text('' if chips else 'PX4 ยังไม่ส่งค่าของ sensor หน้านี้ (ถ้ารอเกิน 5 วินาทีแล้วยังว่าง = PX4 ไม่เห็น sensor: ดูแถบด้านบน)')
+        text = '' if chips else 'PX4 ยังไม่ส่งค่าของ sensor หน้านี้ (ถ้ารอเกิน 5 วินาทีแล้วยังว่าง = PX4 ไม่เห็น sensor: ดูแถบด้านบน)'
+        if self.enable_btn is not None:
+            name, value, what = sl.ENABLE[self.page]
+            have = link.cfg.get(name)
+            off = not chips and have is not None and int(have) != value
+            self.enable_btn.set_visible(off and self.app.busy_until < now)
+            if off:
+                text = 'driver ของ %s ยังปิดอยู่ (%s = %d): เสียบ sensor แล้วกดปุ่มข้างล่าง' % (what, name, int(have))
+            elif not chips:
+                text = ('firmware นี้ไม่มี parameter %s' % name if have is None else
+                        'driver เปิดแล้ว (%s = %d) แต่ PX4 ยังไม่เห็น %s: ตรวจสาย/ไฟเลี้ยง แล้ว reboot บอร์ด' % (name, value, what))
+        elif not chips and self.page in sl.EXTERNAL:
+            text = 'PX4 ยังไม่เห็น sensor ภายนอกของหน้านี้: เสียบเข้า port แล้ว reboot บอร์ด (driver เริ่มตอน boot)'
+        self.missing.set_text(text)
         self.zero_state.set_text(ZERO_TH.get(link.zero_state(self.page), ''))
         c = link.calstate
         busy = c is not None and c['state'] in ('prepare', 'sent', 'running')
         mine = c is not None and c['page'] == self.page
         idle = bool(chips) and not busy and self.test is None and self.turn_t0 is None and not self.saving
-        self.zero_btn.set_sensitive(idle)
+        if self.zero_btn is not None:
+            self.zero_btn.set_sensitive(idle)
         self.test_btn.set_sensitive(idle)
         self.cancel_btn.set_visible(mine and busy)
         if self.page == 'gyro':
@@ -269,9 +455,15 @@ class Page:
             self.hint.set_text('ตั้งจุด tare แล้ว: %s' % '   '.join('%s %.3f hPa' % (k, v / 100.0) for k, v in sorted(got.items()))
                                if got else 'ยังไม่มีค่า barometer ให้ tare')
             return
+        if self.page == 'gps':
+            got = link.set_tare('gps')
+            self.hint.set_text('ตั้งจุดอ้างอิงแล้ว: lat %.7f  lon %.7f (เฉลี่ย 5 วินาที)' % got[:2] if got else 'ยังไม่มี fix ให้ตั้งจุดอ้างอิง')
+            return
+        if self.page not in sl.CAL:
+            return
         if ask:
             imu = link.seen.get('IMU1') or link.seen.get('IMU2')
-            there = {'mag': link.seen.get('MAG'), 'gyro': imu, 'accel': imu}
+            there = {'mag': link.seen.get('MAG') or link.ext.get('extmag'), 'gyro': imu, 'accel': imu, 'level': imu}
             before = [sl.PAGE_TITLE[p] for p in sl.PAGES[:sl.PAGES.index(self.page)] if there.get(p) and link.zero_state(p) in ('no', 'offset only')]
             text = ('Set zero จะเขียนค่า calibration ใหม่ลง flash ของบอร์ด ค่าเดิมจะถูกสำรองเป็นไฟล์ในโฟลเดอร์ผลลัพธ์ก่อน'
                     + ('\n\nลำดับของ QGroundControl: ยังไม่ได้ set zero %s มาก่อน' % ', '.join(before) if before else ''))
@@ -285,6 +477,30 @@ class Page:
         self.changed.set_text('')
         self.bar.set_fraction(0.0)
         link.start_cal(self.page)
+
+    def on_enable(self):
+        link = self.app.link
+        if link is None or not link.alive():
+            return
+        name, value, what = sl.ENABLE[self.page]
+        d = Gtk.MessageDialog(transient_for=self.app.win, modal=True, message_type=Gtk.MessageType.QUESTION,
+                              buttons=Gtk.ButtonsType.OK_CANCEL, text='ตั้ง %s = %d แล้ว reboot บอร์ด?' % (name, value))
+        d.format_secondary_text('PX4 จะเริ่ม driver ของ %s ตอน boot ครั้งถัดไป เป็นการเปลี่ยน parameter ในบอร์ดแบบถาวร '
+                                '(ตั้งกลับเป็น 0 ได้ใน QGroundControl) โปรแกรมจะเชื่อมต่อใหม่เองในราว 15 วินาที' % what)
+        ok = d.run() == Gtk.ResponseType.OK
+        d.destroy()
+        if ok:
+            self.enable(link)
+
+    def enable(self, link):
+        self.app.busy_until = time.time() + 25.0
+
+        def work():
+            try:
+                link.enable_driver(self.page)
+            except Exception as e:
+                GLib.idle_add(self.note.set_text, 'เปิด driver ไม่สำเร็จ: %s' % e)
+        threading.Thread(target=work, daemon=True).start()
 
     def start_test(self, secs=None):
         link = self.app.link
@@ -366,7 +582,7 @@ class App:
 
     def __init__(self, out, demo=False, shot=None, look=False):
         self.session, self.demo, self.shot, self.look = sl.Session(out), demo, shot, look
-        self.link, self.fake, self.connecting, self.conn_error = None, None, False, ''
+        self.link, self.fake, self.connecting, self.conn_error, self.retry_t, self.busy_until = None, None, False, '', 0.0, 0.0
         prov = Gtk.CssProvider()
         prov.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -415,15 +631,16 @@ class App:
         self.stack.add_titled(rb, 'results', 'ผลทั้งหมด')
         if shot:
             self.win = Gtk.OffscreenWindow()
-            root.set_size_request(1180, 1560)
+            root.set_size_request(1280, 1640)
         else:
             self.win = Gtk.Window(title='AO-Horizon Sensor Test')
-            self.win.set_default_size(1180, 900)
+            self.win.set_default_size(1280, 940)
             self.win.connect('destroy', lambda *_: self.quit())
         self.win.add(root)
         self.win.show_all()
         self.refresh_results()
         GLib.timeout_add(250, self.tick)
+        GLib.timeout_add(100, self.fast)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, self.quit)
         self.connect(demo)
         if shot:
@@ -445,7 +662,8 @@ class App:
             try:
                 if demo:
                     if self.fake is None or self.fake.poll() is not None:
-                        self.fake = subprocess.Popen([sys.executable, '-u', os.path.join(HERE, 'fake_board.py'), '--tcp', '--scenario', 'healthy'],
+                        self.fake = subprocess.Popen([sys.executable, '-u', os.path.join(HERE, 'fake_board.py'), '--tcp', '--scenario',
+                                                      'external_all' if self.shot else 'external'],
                                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                         self.fake_port = self.fake.stdout.readline().strip().split(' ', 1)[1]
                     port = self.fake_port
@@ -458,26 +676,39 @@ class App:
         threading.Thread(target=work, daemon=True).start()
 
     def connected(self, link, error):
-        self.link, self.conn_error, self.connecting = link, error, False
+        self.link, self.conn_error, self.connecting, self.retry_t = link, error, False, time.time()
         return False
 
     def tick(self):
         now, link = time.time(), self.link
         if self.connecting:
             self.status.set_text('กำลังเชื่อมต่อ… (อ่าน sensor และค่า calibration ราว 5 วินาที)')
-        elif link is None:
-            self.status.set_text('✘ ' + (self.conn_error or 'ยังไม่ได้เชื่อมต่อ'))
-        elif not link.alive():
-            self.status.set_text('✘ ขาดการเชื่อมต่อกับบอร์ด %s: กด "เชื่อมต่อบอร์ด"' % (link.error or ''))
+        elif link is None or not link.alive():
+            why = self.conn_error if link is None else 'ขาดการเชื่อมต่อกับบอร์ด %s' % (link.error or '')
+            self.status.set_text('✘ %s\nจะลองเชื่อมต่อใหม่เองทุก 5 วินาที' % (why or 'ยังไม่ได้เชื่อมต่อ'))
+            if now - self.retry_t > 5.0 and not self.shot_done():
+                self.retry_t = now
+                self.connect(self.demo)
         else:
             seen = '   '.join('%s %s' % (p['key'], '✔' if link.seen.get(p['key']) else '✘ ไม่พบ') for p in st.PARTS)
-            self.status.set_text('● %s   PX4 %s\nsensor ที่ PX4 เห็น:   %s%s' % (link.port, link.version, seen,
-                                                                         '' if link.cal.exact else '\nSENS_BOARD_ROT ไม่ใช่ 0: ค่า IMU หลัง set zero ในหน้านี้ไม่ได้หมุนตาม'))
+            ext = '   '.join('%s %s' % (sl.EXT_NAME[k], '✔' if link.ext.get(k) else '–') for k in sl.EXT_NAME)
+            self.status.set_text('● %s   PX4 %s\nบนบอร์ด:   %s\nภายนอก:   %s%s' % (
+                link.port, link.version, seen, ext, '' if link.cal.exact else '\nSENS_BOARD_ROT ไม่ใช่ 0: ค่า IMU หลัง set zero ในหน้านี้ไม่ได้หมุนตาม'))
             name = self.stack.get_visible_child_name()
             link.watch(name if name in self.pages else None)
             for p, page in self.pages.items():
                 if p == name or page.test is not None or page.turn_t0 is not None:
                     page.update(link, now)
+        return True
+
+    def shot_done(self):
+        return bool(self.shot) and getattr(self, 'finished', False)
+
+    def fast(self):
+        """10 times a second: the 3-D picture of the page on screen."""
+        link, page = self.link, self.pages.get(self.stack.get_visible_child_name())
+        if page is not None and page.view is not None:
+            page.view.set_scene(link.scene(page.page) if link is not None and link.alive() else None)
         return True
 
     def refresh_results(self):
@@ -507,8 +738,9 @@ class App:
         if self.link is None:
             print('could not connect: %s' % self.conn_error)
             return
-        refs = {'mag': ('heading', 350.0, 'ชี้ทิศเหนือ'), 'gyro': ('x', 0.0, 'วางนิ่ง'), 'accel': ('roll', 0.0, 'วางราบ'),
-                'level': ('pitch', 0.0, 'วางราบ'), 'baro': ('p', 1008.5, 'บนโต๊ะ')}
+        refs = {'mag': ('heading', 15.0, 'ชี้ทิศเหนือ'), 'gyro': ('x', 0.0, 'วางนิ่ง'), 'accel': ('roll', 0.0, 'วางราบ'),
+                'level': ('pitch', 0.0, 'วางราบ'), 'baro': ('p', 1008.5, 'บนโต๊ะ'), 'airspeed': ('dp', 0.0, 'บังลม'),
+                'gps': ('north', 0.0, 'เสาอากาศอยู่กับที่'), 'range': ('dist', 1.234, 'ผนังห่าง 1.234 m'), 'power': ('v', 16.05, 'แบต 4S')}
         for p in sl.PAGES:
             page = self.pages[p]
             self.stack.set_visible_child_name(p)
@@ -518,7 +750,7 @@ class App:
                 self.snap(p)
                 continue
             page.on_zero(ask=False)
-            yield wait(lambda: p == 'baro' or (self.link.calstate['state'] not in ('prepare', 'sent', 'running') and 'changed' in self.link.calstate))
+            yield wait(lambda: p not in sl.CAL or (self.link.calstate['state'] not in ('prepare', 'sent', 'running') and 'changed' in self.link.calstate))
             if p in ('mag', 'accel'):
                 self.snap('%s_zero' % p)
             q, ref, cond = refs[p]
@@ -551,6 +783,7 @@ class App:
             try:
                 self.cond = next(self.steps)
             except StopIteration:
+                self.finished = True
                 self.quit()
                 return False
         return True

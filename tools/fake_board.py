@@ -16,6 +16,9 @@ It prints "READY <port>" once it accepts connections. Scenarios:
   baro1_errors   all seen, the error counter of BARO1 keeps rising
   imu2_missing   IMU2 is not seen, the other four are fine
   mute           accepts the connection but never sends anything (board hung or in the bootloader)
+  external       healthy, with a GPS + compass on GPS1 and a power module; an airspeed sensor and a lidar are wired
+                 but PX4 starts their drivers only after SENS_EN_MS4525DO = 1 / SENS_TFMINI_CFG = 103 and a reboot
+  external_all   the same, with both drivers already enabled
 
 Answers: listener, uorb top, <driver> status/stop, commander check, dmesg, echo, sleep, ver all,
 reboot, and gpio read/write with every pin floating (no chip answers a bit-banged probe).
@@ -43,6 +46,8 @@ SCENARIOS = {
     'baro1_errors': dict(errors={'BARO1': 2}),
     'imu2_missing': dict(absent=('IMU2',)),
     'mute': {},
+    'external': {},          # healthy, plus GPS with its compass and a power module; airspeed and lidar wired, drivers off
+    'external_all': {},      # the same with the airspeed and lidar drivers already enabled
 }
 BANNER = '\nNuttShell (NSH) NuttX-12.12.0\nnsh> \x1b[K'
 PROMPT = 'nsh> \x1b[K'
@@ -126,6 +131,10 @@ IMU = {'IMU1': dict(gid=2621450, aid=2621458, dev='SPI:1 (0x00)', g=(0.0052, -0.
        'IMU2': dict(gid=2621482, aid=2621490, dev='SPI:4 (0x00)', g=(-0.0040, 0.0061, -0.0018), a=(-0.11, 0.07, -9.84), temp=37.1)}
 MAG_ID, MAG_RAW, MAG_IRON = 5046282, (0.21, 0.02, -0.36), (0.03, -0.02, 0.01)
 BARO_HPA = {'BARO1': (1008.50, 35.2), 'BARO2': (1008.62, 34.6)}
+# external sensors (scenarios "external*"): what they measure
+GPS_AT, GPS_SIGMA_M = (13.75, 100.50, 12.5), 0.25               # lat, lon (deg), altitude MSL (m); position noise
+EXT_MAG_ID, EXT_MAG_RAW, EXT_MAG_IRON = 396569, (0.19, -0.05, 0.38), (0.01, 0.02, -0.01)
+DPRES_PA, LIDAR_M, BATTERY = 12.3, 1.234, (16.05, 0.42)         # pitot at rest (its offset), wall distance, volts and amps
 
 
 def _dcm(roll, pitch, yaw):
@@ -167,9 +176,18 @@ class Bench:
                     self.p['CAL_%s%d_%sOFF' % (kind, i, a)] = 0.0
                     if scale:
                         self.p['CAL_%s%d_%sSCALE' % (kind, i, a)] = 1.0
-        self.rate = {'ATTITUDE': 50.0, 'HIGHRES_IMU': 50.0, 'SCALED_PRESSURE': 1.0, 'SCALED_PRESSURE2': 1.0}
+        self.wired = scenario.startswith('external')
+        on = scenario == 'external_all'
+        self.p.update({'SENS_DPRES_OFF': 0.0, 'SENS_EN_MS4525DO': int(on), 'SENS_TFMINI_CFG': 103 if on else 0})
+        self.boot()
+        self.rate = {'ATTITUDE': 50.0, 'HIGHRES_IMU': 50.0, 'SCALED_PRESSURE': 1.0, 'SCALED_PRESSURE2': 1.0, 'GPS_RAW_INT': 5.0}
         self.due = {k: 0.0 for k in self.rate}
         self.cal, self.gcs, self.turn0, self.yaw0, self.turned = None, 0.0, None, 75.0, 0.0
+
+    def boot(self):
+        """Which optional drivers PX4 starts: decided once at boot from the parameters, as rc.sensors / rc.serial do."""
+        self.aspd = self.wired and self.p['SENS_EN_MS4525DO'] == 1
+        self.lidar = self.wired and self.p['SENS_TFMINI_CFG'] == 103
 
     def imus(self):
         return [k for k in ('IMU1', 'IMU2') if k not in self.absent]
@@ -251,11 +269,55 @@ class Bench:
                                    ('accelerometer_integral_dt', '5000'), ('accelerometer_clipping', '0'), ('gyro_clipping', '0'),
                                    ('accel_calibration_count', '0'), ('gyro_calibration_count', '0')]])
         if topic == 'vehicle_magnetometer':
+            if self.wired:                              # PX4 publishes the selected compass: the external one
+                raw = [EXT_MAG_RAW[i] + self.noise(0.0015) for i in range(3)]
+                return _topic(topic, [ts() + [('device_id', '%d (Type: 0x06, I2C:1 (0x0E))' % EXT_MAG_ID),
+                                             ('magnetometer_ga', _vec(self.corrected('MAG', EXT_MAG_ID, raw))), ('calibration_count', '0')]])
             if 'MAG' in self.absent:
                 return 'never published\n'
             return _topic(topic, [ts() + [('device_id', '%d (Type: 0x06, I2C:2 (0x0C))' % MAG_ID), ('magnetometer_ga', _vec(self.mag()[1])),
                                          ('calibration_count', '0')]])
+        if topic == 'sensor_mag' and self.wired:
+            blocks = []
+            for dev, base in (('%d (Type: 0x06, I2C:2 (0x0C))' % MAG_ID, self.mag_raw), ('%d (Type: 0x06, I2C:1 (0x0E))' % EXT_MAG_ID, EXT_MAG_RAW)):
+                v = [base[i] + self.noise(0.0015) for i in range(3)]
+                blocks.append(ts() + [('device_id', dev), ('x', '%.5f' % v[0]), ('y', '%.5f' % v[1]), ('z', '%.5f' % v[2]),
+                                      ('temperature', 'nan'), ('error_count', '0')])
+            return _topic(topic, blocks)
+        if topic == 'sensor_gps':
+            if not self.wired:
+                return 'never published\n'
+            lat, lon, alt = self.gps()
+            return _topic(topic, [ts() + [('latitude_deg', '%.6f' % lat), ('longitude_deg', '%.6f' % lon), ('altitude_msl_m', '%.6f' % alt),
+                                         ('device_id', '11468804 (Type: 0xAF, SERIAL:1 (0x00))'), ('eph', '0.90000'), ('epv', '1.60000'),
+                                         ('hdop', '0.80000'), ('vdop', '1.20000'), ('noise_per_ms', '92'), ('jamming_indicator', '8'),
+                                         ('vel_m_s', '0.03000'), ('fix_type', '3'), ('satellites_used', '14')]])
+        if topic in ('differential_pressure', 'airspeed'):
+            if not self.aspd:
+                return 'never published\n'
+            dp = DPRES_PA + self.noise(0.6)
+            if topic == 'differential_pressure':
+                return _topic(topic, [ts() + [('device_id', '4744232 (Type: 0x48, I2C:4 (0x28))'), ('differential_pressure_pa', '%.5f' % dp),
+                                             ('temperature', '31.20000'), ('error_count', '0')]])
+            ias = math.sqrt(2.0 * max(dp - self.p['SENS_DPRES_OFF'], 0.0) / 1.225)
+            return _topic(topic, [ts() + [('indicated_airspeed_m_s', '%.5f' % ias), ('true_airspeed_m_s', '%.5f' % (ias * 1.02)), ('confidence', '1.00000')]])
+        if topic == 'distance_sensor':
+            if not self.lidar:
+                return 'never published\n'
+            return _topic(topic, [[('timestamp', ts()[0][1]), ('device_id', '7405573 (Type: 0x71, SERIAL:5 (0x00))'), ('min_distance', '0.20000'),
+                                   ('max_distance', '8.00000'), ('current_distance', '%.5f' % (LIDAR_M + self.noise(0.004))), ('variance', '0.00000'),
+                                   ('signal_quality', '96'), ('type', '0'), ('orientation', '25')]])
+        if topic == 'battery_status':
+            if not self.wired:
+                return 'never published\n'
+            return _topic(topic, [[('timestamp', ts()[0][1]), ('voltage_v', '%.5f' % (BATTERY[0] + self.noise(0.008))),
+                                   ('current_a', '%.5f' % (BATTERY[1] + self.noise(0.01))), ('connected', 'True'), ('cell_count', '4')]])
         return None
+
+    def gps(self):
+        """(lat, lon, alt) of one fix: the antenna does not move, the solution wanders by GPS_SIGMA_M."""
+        north, east = self.noise(GPS_SIGMA_M), self.noise(GPS_SIGMA_M)
+        return (GPS_AT[0] + north / 110606.0, GPS_AT[1] + east / (111320.0 * math.cos(math.radians(GPS_AT[0]))), GPS_AT[2] + self.noise(0.5))
 
     def param_show(self, pattern):
         names = sorted(n for n in self.p if n.startswith(pattern.rstrip('*')) or n == pattern)
@@ -275,6 +337,15 @@ class Bench:
                     board.mav.param_value_send(name.encode(), struct.unpack('<f', struct.pack('<i', v))[0], ML.MAV_PARAM_TYPE_INT32, len(self.p), 0)
                 else:
                     board.mav.param_value_send(name.encode(), float(v), ML.MAV_PARAM_TYPE_REAL32, len(self.p), 0)
+        elif ty == 'PARAM_SET':
+            name = m.param_id if isinstance(m.param_id, str) else m.param_id.decode()
+            if name in self.p:
+                if isinstance(self.p[name], int):
+                    self.p[name] = struct.unpack('<i', struct.pack('<f', m.param_value))[0]
+                    board.mav.param_value_send(name.encode(), m.param_value, ML.MAV_PARAM_TYPE_INT32, len(self.p), 0)
+                else:
+                    self.p[name] = float(m.param_value)
+                    board.mav.param_value_send(name.encode(), float(m.param_value), ML.MAV_PARAM_TYPE_REAL32, len(self.p), 0)
         elif ty == 'COMMAND_LONG' and m.command == ML.MAV_CMD_SET_MESSAGE_INTERVAL:
             name = STREAM_ID.get(int(m.param1 + 0.5))
             if name and m.param2 > 0:
@@ -286,7 +357,8 @@ class Bench:
             board.mav.command_ack_send(m.command, ML.MAV_RESULT_ACCEPTED if name else ML.MAV_RESULT_FAILED)
         elif ty == 'COMMAND_LONG' and m.command == ML.MAV_CMD_PREFLIGHT_CALIBRATION:
             p = [int(x) for x in (m.param1, m.param2, m.param3, m.param4, m.param5, m.param6, m.param7)]
-            kind = 'gyro' if p[0] == 1 else 'mag' if p[1] == 1 else 'accel' if p[4] == 1 else 'level' if p[4] == 2 else None
+            kind = ('gyro' if p[0] == 1 else 'mag' if p[1] == 1 else 'accel' if p[4] == 1 else 'level' if p[4] == 2 else
+                    'airspeed' if p[5] in (1, 2) else None)
             if self.cal is not None:
                 board.mav.command_ack_send(m.command, ML.MAV_RESULT_TEMPORARILY_REJECTED)    # the worker is busy
                 if not any(p[:6]):
@@ -306,9 +378,19 @@ class Bench:
             seq.append((t, text))
         say(0.05, '[cal] calibration started: 2 %s' % kind)
         missing = {'mag': 'No mags found', 'gyro': 'No gyros found', 'accel': '[cal] calibration failed: reading sensor',
-                   'level': 'attitude estimator not running - check system boot'}[kind]
-        ok = ('MAG' not in self.absent) if kind == 'mag' else bool(self.imus())
-        if not ok:
+                   'level': 'attitude estimator not running - check system boot', 'airspeed': '[cal] calibration failed: reading sensor'}[kind]
+        ok = ('MAG' not in self.absent) if kind == 'mag' else self.aspd if kind == 'airspeed' else bool(self.imus())
+        if kind == 'airspeed' and ok:                   # airspeed_calibration.cpp: the offset at rest, then a blow to check the sign
+            say(0.05, '[cal] Ensure sensor is not measuring wind')
+            for pr in (0, 20, 40, 60, 80):
+                say(0.3, '[cal] progress <%d>' % pr)
+            say(0.05, '[cal] Offset of %d Pascal' % DPRES_PA)
+            say(0.05, '[cal] Blow into front of pitot without touching')
+            say(0.8, '[cal] Create air pressure! (got 3, wanted: 50 Pa)')
+            say(0.8, '[cal] Positive pressure: OK (63 Pa)')
+            say(0.05, '[cal] progress <100>')
+            say(0.05, '[cal] calibration done: airspeed')
+        elif not ok:
             say(0.2, missing)
             say(0.05, '[cal] calibration failed: %s' % kind)
         elif kind in ('gyro', 'level'):
@@ -345,7 +427,13 @@ class Bench:
                     # the board really is a little off level: (0.03, -0.02) m/s2 is tilt, the rest is sensor offset
                     self.p.update({'CAL_ACC%d_XOFF' % i: d['a'][0] - 0.03, 'CAL_ACC%d_YOFF' % i: d['a'][1] + 0.02, 'CAL_ACC%d_ZOFF' % i: 0.0,
                                    'CAL_ACC%d_ZSCALE' % i: G / abs(d['a'][2])})
+        elif kind == 'airspeed':
+            self.p['SENS_DPRES_OFF'] = DPRES_PA
         elif kind == 'mag':
+            if self.wired:
+                self.p.update({'CAL_MAG1_ID': EXT_MAG_ID, 'CAL_MAG1_XSCALE': 1.02})
+                for j, a in enumerate('XYZ'):
+                    self.p['CAL_MAG1_%sOFF' % a] = EXT_MAG_IRON[j]
             self.p['CAL_MAG0_ID'] = MAG_ID
             for j, a in enumerate('XYZ'):
                 self.p['CAL_MAG0_%sOFF' % a] = MAG_IRON[j]
@@ -383,6 +471,11 @@ class Bench:
                     mg = self.mag()[1]
                     board.mav.highres_imu_send(int((t - self.t0) * 1e6), a[0], a[1], a[2], g[0], g[1], g[2], mg[0], mg[1], mg[2],
                                                BARO_HPA['BARO1'][0], 0.0, 40.0, 30.0, 0xFFFF)
+                elif name == 'GPS_RAW_INT':
+                    if self.wired:
+                        lat, lon, alt = self.gps()
+                        board.mav.gps_raw_int_send(int((t - self.t0) * 1e6), 3, int(round(lat * 1e7)), int(round(lon * 1e7)), int(round(alt * 1e3)),
+                                                   80, 120, 3, 0, 14)
                 elif name.startswith('SCALED_PRESSURE'):
                     i = 0 if name == 'SCALED_PRESSURE' else 1
                     if i < len(baros):
@@ -436,6 +529,10 @@ class Board:
             text = self.bench.listener(words[1], time.time())
             if text is not None:
                 return text
+            if words[1] not in sensor_test.TOPICS:
+                return 'never published\n'
+        if cmd == 'param save':
+            return ''
         if words[0] == 'param' and len(words) >= 3 and words[1] == 'show':
             return self.bench.param_show(words[-1])
         if words[0] in ('listener', 'uorb', 'commander', 'dmesg') or words[-1] == 'status':
@@ -450,6 +547,7 @@ class Board:
             self.link.drop()
             self.quiet_until, self.greeted, self.inbuf = time.time() + 2.0, False, ''
             self.bench.gcs, self.bench.cal = 0.0, None
+            self.bench.boot()                           # the parameters decide again which drivers start
             return
         self.say(cmd + '\n' + self.answer(cmd) + PROMPT)
 

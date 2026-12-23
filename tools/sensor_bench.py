@@ -257,7 +257,7 @@ class Page:
         box.pack_start(self.missing, False, False, 0)
         self.enable_btn = None
         if page in sl.ENABLE:                               # PX4 starts this driver only when a parameter says so
-            self.enable_btn = Gtk.Button(label='เปิด driver: ตั้ง %s = %d แล้ว reboot บอร์ด' % sl.ENABLE[page][:2])
+            self.enable_btn = Gtk.Button(label='เปิด driver: ตั้ง %s แล้ว reboot บอร์ด' % ', '.join('%s = %d' % x for x in sl.ENABLE[page][0]))
             self.enable_btn.set_halign(Gtk.Align.START)
             self.enable_btn.set_no_show_all(True)
             self.enable_btn.connect('clicked', lambda *_: self.on_enable())
@@ -386,15 +386,12 @@ class Page:
             w.set_text('–' if v is None else '%.*f%s' % (d, v[1], ' ± %.*f' % (d + 1, v[2]) if v[2] == v[2] else ''))
         text = '' if chips else 'PX4 ยังไม่ส่งค่าของ sensor หน้านี้ (ถ้ารอเกิน 5 วินาทีแล้วยังว่าง = PX4 ไม่เห็น sensor: ดูแถบด้านบน)'
         if self.enable_btn is not None:
-            name, value, what = sl.ENABLE[self.page]
-            have = link.cfg.get(name)
-            off = not chips and have is not None and int(have) != value
+            off = not chips and link.driver_off(self.page)
             self.enable_btn.set_visible(off and self.app.busy_until < now)
             if off:
-                text = 'driver ของ %s ยังปิดอยู่ (%s = %d): เสียบ sensor แล้วกดปุ่มข้างล่าง' % (what, name, int(have))
+                text = 'driver ของ %s ยังปิดอยู่ในบอร์ด: เสียบ sensor แล้วกดปุ่มข้างล่าง' % sl.ENABLE[self.page][1]
             elif not chips:
-                text = ('firmware นี้ไม่มี parameter %s' % name if have is None else
-                        'driver เปิดแล้ว (%s = %d) แต่ PX4 ยังไม่เห็น %s: ตรวจสาย/ไฟเลี้ยง แล้ว reboot บอร์ด' % (name, value, what))
+                text = 'PX4 ยังไม่อ่าน sensor ของหน้านี้: ดูหน้า "ตรวจ port ภายนอก" ว่ามีอุปกรณ์ตอบบนสายไหม ถ้าเพิ่งเสียบให้ reboot บอร์ด'
         elif not chips and self.page in sl.EXTERNAL:
             text = 'PX4 ยังไม่เห็น sensor ภายนอกของหน้านี้: เสียบเข้า port แล้ว reboot บอร์ด (driver เริ่มตอน boot)'
         self.missing.set_text(text)
@@ -463,7 +460,7 @@ class Page:
             return
         if ask:
             imu = link.seen.get('IMU1') or link.seen.get('IMU2')
-            there = {'mag': link.seen.get('MAG') or link.ext.get('extmag'), 'gyro': imu, 'accel': imu, 'level': imu}
+            there = {'mag': link.seen.get('MAG') or link.has('extmag'), 'gyro': imu, 'accel': imu, 'level': imu}
             before = [sl.PAGE_TITLE[p] for p in sl.PAGES[:sl.PAGES.index(self.page)] if there.get(p) and link.zero_state(p) in ('no', 'offset only')]
             text = ('Set zero จะเขียนค่า calibration ใหม่ลง flash ของบอร์ด ค่าเดิมจะถูกสำรองเป็นไฟล์ในโฟลเดอร์ผลลัพธ์ก่อน'
                     + ('\n\nลำดับของ QGroundControl: ยังไม่ได้ set zero %s มาก่อน' % ', '.join(before) if before else ''))
@@ -482,11 +479,11 @@ class Page:
         link = self.app.link
         if link is None or not link.alive():
             return
-        name, value, what = sl.ENABLE[self.page]
+        pairs, what = sl.ENABLE[self.page]
         d = Gtk.MessageDialog(transient_for=self.app.win, modal=True, message_type=Gtk.MessageType.QUESTION,
-                              buttons=Gtk.ButtonsType.OK_CANCEL, text='ตั้ง %s = %d แล้ว reboot บอร์ด?' % (name, value))
+                              buttons=Gtk.ButtonsType.OK_CANCEL, text='ตั้ง %s แล้ว reboot บอร์ด?' % ', '.join('%s = %d' % x for x in pairs))
         d.format_secondary_text('PX4 จะเริ่ม driver ของ %s ตอน boot ครั้งถัดไป เป็นการเปลี่ยน parameter ในบอร์ดแบบถาวร '
-                                '(ตั้งกลับเป็น 0 ได้ใน QGroundControl) โปรแกรมจะเชื่อมต่อใหม่เองในราว 15 วินาที' % what)
+                                '(ตั้งกลับได้ใน QGroundControl) โปรแกรมจะเชื่อมต่อใหม่เองในราว 15 วินาที' % what)
         ok = d.run() == Gtk.ResponseType.OK
         d.destroy()
         if ok:
@@ -615,6 +612,19 @@ class App:
         for p in sl.PAGES:
             self.pages[p] = Page(self, p)
             self.stack.add_titled(self.pages[p].widget, p, '%s  %s' % (NUM[p], sl.PAGE_TITLE[p]))
+        pb = Gtk.Box(orientation=V, spacing=10)
+        pb.set_property('margin', 16)
+        pb.pack_start(label('ตรวจ port ภายนอก', 'title'), False, False, 0)
+        pb.pack_start(label('ดูว่ามีอุปกรณ์ตอบบนสายของแต่ละ port ไหม ไม่ว่า driver จะทำงานอยู่หรือไม่ (I2C scan และสถานะ UART ของ GPS) '
+                            'ถ้าอุปกรณ์ตอบบนสายแต่ PX4 ยังไม่อ่านค่า บรรทัด → จะบอกว่าต้องทำอะไร', 'dim', wrap=True), False, False, 0)
+        self.probe_btn = Gtk.Button(label='ตรวจอีกครั้ง')
+        self.probe_btn.set_halign(Gtk.Align.START)
+        self.probe_btn.connect('clicked', lambda *_: self.reprobe())
+        pb.pack_start(self.probe_btn, False, False, 0)
+        self.ports = label('', 'value', wrap=True)
+        self.ports.set_selectable(True)
+        pb.pack_start(self.ports, False, False, 0)
+        self.stack.add_titled(pb, 'ports', 'ตรวจ port ภายนอก')
         rb = Gtk.Box(orientation=V, spacing=10)
         rb.set_property('margin', 16)
         rb.pack_start(label('ผลทั้งหมด', 'title'), False, False, 0)
@@ -691,15 +701,31 @@ class App:
                 self.connect(self.demo)
         else:
             seen = '   '.join('%s %s' % (p['key'], '✔' if link.seen.get(p['key']) else '✘ ไม่พบ') for p in st.PARTS)
-            ext = '   '.join('%s %s' % (sl.EXT_NAME[k], '✔' if link.ext.get(k) else '–') for k in sl.EXT_NAME)
+            ext = '   '.join('%s %s' % (sl.EXT_NAME[k], '✔' if link.has(k) else '–') for k in sl.EXT_NAME)
             self.status.set_text('● %s   PX4 %s\nบนบอร์ด:   %s\nภายนอก:   %s%s' % (
                 link.port, link.version, seen, ext, '' if link.cal.exact else '\nSENS_BOARD_ROT ไม่ใช่ 0: ค่า IMU หลัง set zero ในหน้านี้ไม่ได้หมุนตาม'))
             name = self.stack.get_visible_child_name()
             link.watch(name if name in self.pages else None)
+            if name == 'ports':
+                self.ports.set_text('\n'.join(link.ports_report()))
             for p, page in self.pages.items():
                 if p == name or page.test is not None or page.turn_t0 is not None:
                     page.update(link, now)
         return True
+
+    def reprobe(self):
+        link = self.link
+        if link is None or not link.alive():
+            return
+        self.probe_btn.set_sensitive(False)
+
+        def work():
+            try:
+                link.probe()
+            except Exception as e:
+                link.log.append('probe: %s' % e)
+            GLib.idle_add(self.probe_btn.set_sensitive, True)
+        threading.Thread(target=work, daemon=True).start()
 
     def shot_done(self):
         return bool(self.shot) and getattr(self, 'finished', False)
@@ -773,10 +799,11 @@ class App:
                 t0 = time.time()
                 yield lambda t0=t0: time.time() - t0 > 0.8
                 self.snap('gyro_turn')
-        self.stack.set_visible_child_name('results')
-        t0 = time.time()
-        yield lambda t0=t0: time.time() - t0 > 0.6
-        self.snap('results')
+        for name in ('ports', 'results'):
+            self.stack.set_visible_child_name(name)
+            t0 = time.time()
+            yield lambda t0=t0: time.time() - t0 > 0.8
+            self.snap(name)
 
     def run_script(self):
         if getattr(self, 'cond', None) is None or self.cond():

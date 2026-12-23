@@ -145,23 +145,27 @@ def bench_cases():
         with Fake('external') as f:                        # GPS + compass + power module plugged in; airspeed and lidar drivers off
             c, t, s = tool('sensor_link.py', ['status'], f.port)
             check('bench: external sensors are listed', c, t, s, 0,
-                  ['GPS=seen  compass=seen  airspeed=no  rangefinder=no  power=seen', 'SENS_EN_MS4525DO=0  SENS_TFMINI_CFG=0'])
+                  ['GPS=seen  compass=seen  airspeed=no  rangefinder=no  power=no', 'SENS_EN_INA226=0  SENS_EN_INA228=1  SENS_EN_MS4525DO=0  SENS_TFMINI_CFG=0'])
+            c, t, s = tool('sensor_link.py', ['ports'], f.port)
+            check('bench: the ports say what is wired although no driver runs', c, t, s, 0,
+                  ['115200 baud', '0x0E', '0x28 airspeed MS4525DO', '0x41 power module INA226', 'SENS_TFMINI_CFG = 0'])
             c, t, s = tool('sensor_link.py', ['test', 'gps', '--secs', '4', '--qty', 'north', '--ref', '0'] + o, f.port)
             near('       GPS latitude', mean_of(t, 'GPS', 'lat'), 13.75, 0.00001)
             near('       GPS altitude', mean_of(t, 'GPS', 'alt'), 12.5, 0.6)
             near('       GPS satellites', mean_of(t, 'GPS', 'sats'), 14.0, 0.01)
             near('       GPS accuracy from uORB', mean_of(t, 'GPS', 'eph'), 0.9, 0.001)
-            c, t, s = tool('sensor_link.py', ['test', 'power', '--secs', '3', '--qty', 'v', '--ref', '16.05'] + o, f.port)
-            near('       power module volts', mean_of(t, 'PM', 'v'), 16.05, 0.01)
-            near('       power module amps', mean_of(t, 'PM', 'i'), 0.42, 0.02)
             c, t, s = tool('sensor_link.py', ['test', 'mag', '--secs', '3', '--qty', 'heading'] + o, f.port)
             near('       external compass |B| raw', mean_of(t, 'EXT', 'B_raw'), 0.4277, 0.004)
-            for page in ('airspeed', 'range'):
+            for page in ('airspeed', 'range', 'power'):
                 c, t, s = tool('sensor_link.py', ['enable', page] + o, f.port)
                 check('bench: enable the %s driver (reboot)' % page, c, t, s, 0, ['saved, board rebooting'], ['EOF on TCP'])
                 time.sleep(3.0)
             c, t, s = tool('sensor_link.py', ['status'], f.port)
-            check('bench: both drivers run after the reboot', c, t, s, 0, ['airspeed=seen  rangefinder=seen', 'SENS_EN_MS4525DO=1  SENS_TFMINI_CFG=103'])
+            check('bench: the three drivers run after the reboot', c, t, s, 0,
+                  ['airspeed=seen  rangefinder=seen  power=seen', 'SENS_EN_INA226=1  SENS_EN_INA228=0  SENS_EN_MS4525DO=1  SENS_TFMINI_CFG=103'])
+            c, t, s = tool('sensor_link.py', ['test', 'power', '--secs', '3', '--qty', 'v', '--ref', '16.05'] + o, f.port)
+            near('       power module volts', mean_of(t, 'PM', 'v'), 16.05, 0.01)
+            near('       power module amps', mean_of(t, 'PM', 'i'), 0.42, 0.02)
             c, t, s = tool('sensor_link.py', ['test', 'range', '--secs', '3', '--qty', 'dist', '--ref', '1.234'] + o, f.port)
             near('       lidar distance', mean_of(t, 'LIDAR', 'dist'), 1.234, 0.004)
             c, t, s = tool('sensor_link.py', ['test', 'airspeed', '--secs', '3', '--qty', 'dp', '--ref', '0'] + o, f.port)

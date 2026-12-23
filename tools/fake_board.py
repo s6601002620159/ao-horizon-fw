@@ -178,7 +178,8 @@ class Bench:
                         self.p['CAL_%s%d_%sSCALE' % (kind, i, a)] = 1.0
         self.wired = scenario.startswith('external')
         on = scenario == 'external_all'
-        self.p.update({'SENS_DPRES_OFF': 0.0, 'SENS_EN_MS4525DO': int(on), 'SENS_TFMINI_CFG': 103 if on else 0})
+        self.p.update({'SENS_DPRES_OFF': 0.0, 'SENS_EN_MS4525DO': int(on), 'SENS_TFMINI_CFG': 103 if on else 0,
+                       'SENS_EN_INA226': int(on), 'SENS_EN_INA228': int(not on)})      # the board default: the INA228 driver
         self.boot()
         self.rate = {'ATTITUDE': 50.0, 'HIGHRES_IMU': 50.0, 'SCALED_PRESSURE': 1.0, 'SCALED_PRESSURE2': 1.0, 'GPS_RAW_INT': 5.0}
         self.due = {k: 0.0 for k in self.rate}
@@ -188,6 +189,7 @@ class Bench:
         """Which optional drivers PX4 starts: decided once at boot from the parameters, as rc.sensors / rc.serial do."""
         self.aspd = self.wired and self.p['SENS_EN_MS4525DO'] == 1
         self.lidar = self.wired and self.p['SENS_TFMINI_CFG'] == 103
+        self.pm = self.wired and self.p['SENS_EN_INA226'] == 1      # the module is the INA226 kind (0x41), as on Rev A's bench
 
     def imus(self):
         return [k for k in ('IMU1', 'IMU2') if k not in self.absent]
@@ -308,7 +310,7 @@ class Bench:
                                    ('max_distance', '8.00000'), ('current_distance', '%.5f' % (LIDAR_M + self.noise(0.004))), ('variance', '0.00000'),
                                    ('signal_quality', '96'), ('type', '0'), ('orientation', '25')]])
         if topic == 'battery_status':
-            if not self.wired:
+            if not self.pm:
                 return 'never published\n'
             return _topic(topic, [[('timestamp', ts()[0][1]), ('voltage_v', '%.5f' % (BATTERY[0] + self.noise(0.008))),
                                    ('current_a', '%.5f' % (BATTERY[1] + self.noise(0.01))), ('connected', 'True'), ('cell_count', '4')]])
@@ -318,6 +320,15 @@ class Bench:
         """(lat, lon, alt) of one fix: the antenna does not move, the solution wanders by GPS_SIGMA_M."""
         north, east = self.noise(GPS_SIGMA_M), self.noise(GPS_SIGMA_M)
         return (GPS_AT[0] + north / 110606.0, GPS_AT[1] + east / (111320.0 * math.cos(math.radians(GPS_AT[0]))), GPS_AT[2] + self.noise(0.5))
+
+    def i2cdetect(self, bus):
+        found = {1: (0x0E, 0x39), 4: (0x28, 0x41)}.get(bus, ()) if self.wired else ()
+        rows = ['%02x: %s ' % (r, ' '.join('%02x' % (r + c) if r + c in found else '--' for c in range(16))) for r in range(0, 0x80, 0x10)]
+        return 'Scanning I2C bus: %d\n     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f\n%s\n' % (bus, '\n'.join(rows))
+
+    def gps_status(self):
+        return ('INFO  [gps] Main GPS\nINFO  [gps] protocol: UBX\nINFO  [gps] status: %s, port: /dev/ttyS1, baudrate: %d\n'
+                'INFO  [gps] sat info: disabled\nINFO  [gps] rate reading: \t\t  %4d B/s\n' % (('OK', 115200, 1240) if self.wired else ('NOT OK', 0, 0)))
 
     def param_show(self, pattern):
         names = sorted(n for n in self.p if n.startswith(pattern.rstrip('*')) or n == pattern)
@@ -533,6 +544,10 @@ class Board:
                 return 'never published\n'
         if cmd == 'param save':
             return ''
+        if words[0] == 'i2cdetect' and len(words) == 3:
+            return self.bench.i2cdetect(int(words[2]))
+        if cmd == 'gps status':
+            return self.bench.gps_status()
         if words[0] == 'param' and len(words) >= 3 and words[1] == 'show':
             return self.bench.param_show(words[-1])
         if words[0] in ('listener', 'uorb', 'commander', 'dmesg') or words[-1] == 'status':

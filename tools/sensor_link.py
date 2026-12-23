@@ -23,8 +23,9 @@ vehicle_imu_status (rad/s, m/s2) is not.
 
   python3 tools/sensor_link.py --selftest             no board: parsers, math, statistics, files
   python3 tools/sensor_link.py status                 what PX4 sees and its calibration parameters
+  python3 tools/sensor_link.py ports                  what answers on the external ports (I2C scan, GPS UART), driver or not
   python3 tools/sensor_link.py cal gyro               one step: mag | gyro | accel | level | airspeed
-  python3 tools/sensor_link.py enable range           start a driver that is off by default (airspeed | range): sets its
+  python3 tools/sensor_link.py enable range           start a driver that is off by default (airspeed | range | power): sets its
                                                       parameter, saves, reboots the board
   pages for `test`: mag gyro accel level airspeed baro gps range power
   python3 tools/sensor_link.py test accel --secs 10 --qty roll --ref 0 --cond "flat on the table"
@@ -52,8 +53,15 @@ POLL = {'mag': ['sensor_mag', 'vehicle_magnetometer', 'vehicle_imu_status'], 'gy
         'accel': ['vehicle_imu_status', 'sensor_combined'], 'level': ['vehicle_imu_status'], 'baro': ['sensor_baro'],
         'airspeed': ['differential_pressure', 'airspeed'], 'gps': ['sensor_gps'], 'range': ['distance_sensor'], 'power': ['battery_status']}
 # drivers PX4 starts only when a parameter says so: page -> (parameter, value, the part and its port on Rev A)
-ENABLE = {'airspeed': ('SENS_EN_MS4525DO', 1, 'MS4525DO บน port AIR (I2C4)'),
-          'range': ('SENS_TFMINI_CFG', 103, 'TF-Luna / TFmini บน port LIDR (TELEM3)')}
+ENABLE = {'airspeed': ([('SENS_EN_MS4525DO', 1)], 'airspeed MS4525DO บน I2C4 (0x28)'),
+          'range': ([('SENS_TFMINI_CFG', 103)], 'TF-Luna / TFmini บน port LIDR (TELEM3)'),
+          # the board's default is the INA228 driver (0x45); a module that answers at 0x41 is the INA226 kind
+          'power': ([('SENS_EN_INA226', 1), ('SENS_EN_INA228', 0)], 'power module แบบ INA226 บน I2C4 (0x41)')}
+ENABLE_NAMES = sorted({n for pairs, _ in ENABLE.values() for n, _ in pairs})
+# what the addresses seen by `i2cdetect` are: (bus, address) -> part
+I2C_NAME = {(1, 0x0E): 'compass IST8310 ของ GPS module', (1, 0x39): 'ไฟ RGB ของ GPS module', (4, 0x28): 'airspeed MS4525DO',
+            (4, 0x45): 'power module INA228', (4, 0x41): 'power module INA226', (4, 0x10): 'TF-Luna (โหมด I2C)'}
+EXT_TOPICS = ('sensor_gps', 'sensor_mag', 'differential_pressure', 'distance_sensor', 'battery_status')
 CIRCULAR = {'heading', 'yaw', 'yaw_ekf'}                    # degrees that wrap at 360
 # page -> [(key, label, unit, decimals)], the order of the live table and of the quantity menu
 QTY = {
@@ -484,7 +492,8 @@ class Link:
         self.count, self.log = defaultdict(int), deque(maxlen=300)
         self.last_hb, self.armed, self.error, self.version = 0.0, False, None, ''
         self.cal_done, self.shell_fail, self._stop, self.mav = set(), 0, False, None
-        self.ext, self.cfg, self.gps0, self.tilt_acc = {}, {}, None, None   # externals seen, driver parameters, GPS origin, tilt from gravity
+        self.ext, self.cfg, self.gps0, self.tilt_acc = {}, {}, None, None   # externals last seen, driver parameters, GPS origin, tilt from gravity
+        self.i2c, self.gps_uart, self._ext_t = {}, None, 0.0                # what answers on the external ports
 
     # ---- connection
     def open(self, wait=15):
@@ -504,8 +513,14 @@ class Link:
             raise ConnectionError('closed by the board')    # pymavlink would print "EOF on TCP socket" without end
         if hasattr(self.mav, 'handle_eof'):
             self.mav.handle_eof = self.mav.handle_disconnect = gone
-        self._hb()
-        if self.mav.wait_heartbeat(timeout=wait) is None:
+        try:
+            self._hb()
+            beat = self.mav.wait_heartbeat(timeout=wait)
+        except Exception as e:                              # pyserial: "device disconnected or multiple access on port"
+            self.close()
+            raise LinkError('อ่าน %s ไม่ได้ (%s): มีโปรแกรมอื่นใช้ port นี้อยู่ (หน้าต่าง Sensor Test อีกบาน หรือ QGroundControl) หรือสายหลุด'
+                            % (port, str(e)[:80]))
+        if beat is None:
             self.close()
             raise LinkError('บอร์ดที่ %s ไม่ตอบ (ไม่มี MAVLink heartbeat ใน %d วินาที): ถอด USB เสียบใหม่ รอ 15 วินาที' % (port, wait))
         self.tsys, self.last_hb = self.mav.target_system or 1, time.time()
@@ -515,7 +530,11 @@ class Link:
         self.shell('echo link-sync', 6)
         for name, hz in (('SCALED_PRESSURE', 20), ('SCALED_PRESSURE2', 20), ('ATTITUDE', 50), ('HIGHRES_IMU', 50)):
             self.set_rate(name, hz)
-        self.scan()
+        try:
+            self.scan()
+        except Exception:                                   # do not leave a reader thread on a port nobody owns
+            self.close()
+            raise
         threading.Thread(target=self._poll, daemon=True).start()
         return self
 
@@ -600,7 +619,10 @@ class Link:
                 time.sleep(0.1)                             # looks at uORB, and the picture of the board is needed then
                 continue
             began = time.time()
-            for t in list(self.topics):
+            due = began - self._ext_t > 8.0                 # every 8 s: is anything new plugged in, is anything gone
+            if due:
+                self._ext_t = began
+            for t in list(self.topics) + ([x for x in EXT_TOPICS if x not in self.topics] if due else []):
                 try:
                     parsed = st.parse_listener(self.shell('listener ' + t, 4))
                     stamp = tuple(f.get('timestamp', '').split(' ')[0] for f in parsed.values())
@@ -676,7 +698,7 @@ class Link:
                     r['w'].append((m.time_usec, t, math.degrees(m.xgyro), math.degrees(m.ygyro), math.degrees(m.zgyro)))
         elif ty == 'GPS_RAW_INT':
             with self.lock:
-                self.ext['gps'] = True
+                self.ext['gps'] = t
                 self.push('gps', 'GPS', 'sats', t, float(m.satellites_visible) if m.satellites_visible != 255 else NAN)
                 self.push('gps', 'GPS', 'fix', t, float(m.fix_type))
                 if m.fix_type >= 2 and (m.lat or m.lon):
@@ -802,7 +824,7 @@ class Link:
                         self.seen[key], self.ids[key] = True, (st.num(f.get('device_id')),)
                         self.detail[key] = 'error %d' % st.num(f.get('error_count'))
                         if key == 'EXT':
-                            self.ext['extmag'] = True
+                            self.ext['extmag'] = t
                         for i, ax in enumerate('xyz'):
                             self.push('mag', key, 'raw_' + ax, t, v[i])
                         self.push('mag', key, 'B_raw', t, vnorm(v))
@@ -827,7 +849,7 @@ class Link:
                 f = parsed.get(0) or {}
                 raw = st.num(f.get('differential_pressure_pa'))
                 if raw == raw:
-                    self.ext['airspeed'] = True
+                    self.ext['airspeed'] = t
                     self.push('airspeed', 'ASPD', 'dp_raw', t, raw)
                     self.push('airspeed', 'ASPD', 'dp', t, raw - self.params.get('SENS_DPRES_OFF', 0.0))     # as the sensors module does
                     self.push('airspeed', 'ASPD', 'temp', t, st.num(f.get('temperature')))
@@ -839,21 +861,21 @@ class Link:
                 f = parsed.get(0) or {}
                 d = st.num(f.get('current_distance'))
                 if d == d:
-                    self.ext['range'] = True
+                    self.ext['range'] = t
                     self.push('range', 'LIDAR', 'dist', t, d)
                     self.push('range', 'LIDAR', 'quality', t, st.num(f.get('signal_quality')))
             elif topic == 'battery_status':
                 for f in parsed.values():
                     if f.get('connected') == 'True':           # without a power module PX4 publishes an empty battery
                         v, i = st.num(f.get('voltage_v')), st.num(f.get('current_a'))
-                        self.ext['power'] = True
+                        self.ext['power'] = t
                         for q, x in (('v', v), ('i', i), ('w', v * i)):
                             self.push('power', 'PM', q, t, x)
                         break
             elif topic == 'sensor_gps':
                 f = parsed.get(0) or {}
                 if f:
-                    self.ext['gps'] = True
+                    self.ext['gps'] = t
                     self.push('gps', 'GPS', 'eph', t, st.num(f.get('eph')))
                     self.push('gps', 'GPS', 'epv', t, st.num(f.get('epv')))
 
@@ -866,18 +888,61 @@ class Link:
     def scan(self):
         """Which of the five parts PX4 sees, what is plugged in, its version, and the stored calibration."""
         self.seen = {p['key']: False for p in st.PARTS}
-        self.ext = {k: False for k in EXT_NAME}
+        self.ext = {}
         self.read_params()                                  # first: the airspeed offset is used while reading
         for t in ('vehicle_imu_status', 'sensor_mag', 'sensor_baro', 'sensor_gps', 'differential_pressure', 'distance_sensor', 'battery_status'):
             self.on_topic(t, st.parse_listener(self.shell('listener ' + t, 6)), time.time())
         m = re.search(r'PX4 version: (.+)', st.clean(self.shell('ver all', 6)))
         self.version = m.group(1).strip() if m else ''
         self.cfg = {}
-        for name, _, _ in ENABLE.values():                  # absent from a firmware built without the driver
+        for name in ENABLE_NAMES:                           # absent from a firmware built without the driver
             v = self.get_param(name, tries=2)
             if v is not None:
                 self.cfg[name] = v
+        self.probe()
         return self.seen
+
+    def has(self, ext):
+        """An external sensor counts as present while PX4 published it in the last 25 s (it is re-read every 8 s)."""
+        return time.time() - self.ext.get(ext, 0.0) < 25.0
+
+    def probe(self):
+        """What answers on the external ports whether or not a driver runs: the I2C buses of the GPS port (1) and of
+        the AIR and power ports (4), and the GPS UART. A part that answers here but is not in `ext` has no driver."""
+        i2c = {}
+        for bus in (1, 4):
+            text = st.clean(self.shell('i2cdetect -b %d' % bus, 30))
+            i2c[bus] = [int(tok, 16) for line in text.split('\n') if re.match(r'^[0-7]0:', line) for tok in line.split()[1:] if tok != '--']
+        g = st.clean(self.shell('gps status', 8))
+        m, r = re.search(r'status: (OK|NOT OK).*?baudrate: (\d+)', g), re.search(r'rate reading:\s+(\d+) B/s', g)
+        self.i2c, self.gps_uart = i2c, ((m.group(1) == 'OK', int(m.group(2)), int(r.group(1)) if r else 0) if m else None)
+        return i2c
+
+    def driver_off(self, page):
+        """True when this page's sensor needs the parameters of ENABLE to be set (and, for the power module, when a
+        part of the INA226 kind is what answers on the bus)."""
+        if page not in ENABLE or (page == 'power' and 0x41 not in self.i2c.get(4, ())):
+            return False
+        return any(self.cfg.get(n) is not None and int(self.cfg[n]) != v for n, v in ENABLE[page][0])
+
+    def ports_report(self):
+        """The ports in words, one line each: what answers, and what to do about a part PX4 does not read yet."""
+        g, out = self.gps_uart, []
+        out.append('GPS1 (UART): ' + ('อ่านสถานะไม่ได้' if g is None else 'PX4 คุยกับ GPS ได้ (%d baud, %d B/s)' % g[1:] if g[0] else
+                                      'ไม่มีข้อมูลเข้า (0 B/s): ยังไม่ได้เสียบ GPS หรือสาย TX/RX/ไฟเลี้ยงมีปัญหา'))
+        for bus, port in ((1, 'GPS1 (I2C1)'), (4, 'AIR + POWER (I2C4)')):
+            found = self.i2c.get(bus, [])
+            out.append('%s: %s' % (port, ',  '.join('0x%02X %s' % (a, I2C_NAME.get((bus, a), 'อุปกรณ์ที่ไม่รู้จัก')) for a in found) or 'ไม่มีอุปกรณ์ตอบ'))
+        for page, ext, addrs, bus in (('airspeed', 'airspeed', (0x28,), 4), ('power', 'power', (0x41, 0x45), 4), ('mag', 'extmag', (0x0E,), 1)):
+            if any(a in self.i2c.get(bus, ()) for a in addrs):
+                name = 'compass ภายนอก' if ext == 'extmag' else PAGE_TITLE[page]
+                out.append('→ %s: %s' % (name, 'PX4 อ่านค่าได้แล้ว' if self.has(ext) else
+                                         'ตอบบนสายแต่ driver ปิดอยู่: กดปุ่ม "เปิด driver" ในหน้า %s' % PAGE_TITLE[page] if self.driver_off(page) else
+                                         'ตอบบนสายแต่ PX4 ยังไม่อ่าน: reboot บอร์ด (driver เริ่มตอน boot)'))
+        lidar = self.cfg.get('SENS_TFMINI_CFG')
+        out.append('LIDR (UART8): ตรวจจากสายไม่ได้  driver %s%s' % ('ปิด (SENS_TFMINI_CFG = %d)' % lidar if lidar is not None and int(lidar) != 103 else 'เปิด',
+                                                                 '  PX4 อ่านระยะได้แล้ว' if self.has('range') else ''))
+        return out
 
     def set_param(self, name, value):
         """Write one INT32 parameter over MAVLink and wait for PX4 to echo it."""
@@ -897,13 +962,14 @@ class Link:
 
     def enable_driver(self, page):
         """Set the parameter that makes PX4 start this sensor's driver, save, reboot. The link ends with the reboot."""
-        name, value, what = ENABLE[page]
-        if not self.set_param(name, value):
-            raise LinkError('ตั้ง %s = %d ไม่สำเร็จ (firmware นี้อาจไม่มี driver ของ %s)' % (name, value, what))
+        pairs, what = ENABLE[page]
+        for name, value in pairs:
+            if not self.set_param(name, value):
+                raise LinkError('ตั้ง %s = %d ไม่สำเร็จ (firmware นี้อาจไม่มี driver ของ %s)' % (name, value, what))
         self.shell('param save', 10)
         if self.session is not None:
-            self.session.log_cal('\n===== %s  %s = %d (driver: %s), then reboot' % (
-                datetime.datetime.now().isoformat(timespec='seconds'), name, value, what))
+            self.session.log_cal('\n===== %s  %s (driver: %s), then reboot' % (
+                datetime.datetime.now().isoformat(timespec='seconds'), ', '.join('%s = %d' % x for x in pairs), what))
         self._send_serial('reboot\n')                       # no answer comes back: the board restarts
         time.sleep(0.4)
         self.error = 'บอร์ดกำลัง reboot หลังเปิด driver'
@@ -1272,10 +1338,10 @@ def main():
         if opt(o) in args:
             args.remove(opt(o))
     need = {'cal': CAL, 'test': PAGES, 'enable': ENABLE}
-    if not args or args[0] not in ('status', 'cal', 'test', 'turn', 'enable') or (args[0] in need and (len(args) < 2 or args[1] not in need[args[0]])):
+    if not args or args[0] not in ('status', 'ports', 'cal', 'test', 'turn', 'enable') or (args[0] in need and (len(args) < 2 or args[1] not in need[args[0]])):
         print(__doc__)
         raise SystemExit(2)
-    session = Session(opt('--out', '.')) if args[0] != 'status' else None
+    session = Session(opt('--out', '.')) if args[0] not in ('status', 'ports') else None
     link = Link(session=session)
     try:
         link.open()
@@ -1289,8 +1355,8 @@ def main():
             for p in st.PARTS:
                 print('  %-5s %s %-9s %-9s  %s  %s' % (p['key'], p['ref'], p['chip'], p['where'], 'seen' if link.seen.get(p['key']) else 'NOT SEEN',
                                                        link.detail.get(p['key'], '')))
-            print('external: ' + '  '.join('%s=%s' % (EXT_NAME[k], 'seen' if link.ext.get(k) else 'no') for k in EXT_NAME) +
-                  '   drivers: ' + '  '.join('%s=%s' % (n, fnum(link.cfg.get(n)) or '?') for n, _, _ in ENABLE.values()))
+            print('external: ' + '  '.join('%s=%s' % (EXT_NAME[k], 'seen' if link.has(k) else 'no') for k in EXT_NAME) +
+                  '   drivers: ' + '  '.join('%s=%s' % (n, fnum(link.cfg.get(n)) or '?') for n in ENABLE_NAMES))
             print('set zero stored: ' + '  '.join('%s=%s' % (pg, link.zero_state(pg)) for pg in CAL))
             print(link.params_text)
         elif args[0] == 'cal':
@@ -1301,9 +1367,11 @@ def main():
             if session.backup:
                 print('old values saved: %s' % session.backup)
             code = 0 if good else 1
+        elif args[0] == 'ports':
+            print('\n'.join(link.ports_report()))
         elif args[0] == 'enable':
             link.enable_driver(args[1])
-            print('%s = %d saved, board rebooting: wait 15 s, then run `status`' % ENABLE[args[1]][:2])
+            print('%s saved, board rebooting: wait 15 s, then run `status`' % ', '.join('%s = %d' % x for x in ENABLE[args[1]][0]))
         elif args[0] == 'test':
             page, secs = args[1], float(opt('--secs', '10'))
             if page == 'baro':

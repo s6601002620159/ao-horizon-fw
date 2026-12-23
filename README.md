@@ -47,9 +47,11 @@ page): live readings per chip, **Set zero** (the PX4 calibration QGC runs; it wr
 `SENS_DPRES_OFF` to the board after saving the old values to a file) and **Test** (N seconds -> mean, sigma, error against
 the real value you type in). Every test adds rows to `results.csv` and one figure to `plots/`. The compass, gyro, accel
 and level pages draw the board in 3-D as the sensors say it lies (solid = gravity or EKF2, dashed = the other one), with
-PX4's name for the pose. Airspeed (MS4525DO) and rangefinder (TF-Luna) drivers are off by default: their pages offer a
-button that sets the parameter and reboots. Needs python3-gi (GTK 3) and matplotlib.
-The same measurements without a window: `python3 tools/sensor_link.py status | cal <type> | test <type> | turn | enable <type>`.
+PX4's name for the pose. Airspeed (MS4525DO), rangefinder (TF-Luna) and an INA226-type power module (0x41; the board
+default is the INA228 driver) have their drivers off by default: their pages offer a button that sets the parameters and
+reboots. The page "ตรวจ port ภายนอก" shows what answers on the external ports whether a driver runs or not (I2C scan of
+the GPS, AIR and power ports, GPS UART status). Needs python3-gi (GTK 3) and matplotlib.
+The same without a window: `python3 tools/sensor_link.py status | ports | cal <type> | test <type> | turn | enable <type>`.
 
 ## Licences
 
